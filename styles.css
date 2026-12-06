@@ -52,12 +52,13 @@ input, select {
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
 .med-row {
   display: grid;
-  grid-template-columns: 2fr 1fr 1fr 1.4fr auto;
+  grid-template-columns: 2fr 1fr 1fr 1fr 1.4fr auto;
   gap: 10px;
   align-items: end;
   padding: 12px 0;
   border-bottom: 1px solid var(--line);
 }
+.print-only { display: none; }
 .med-row:last-child { border-bottom: 0; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
 button {
@@ -94,4 +95,17 @@ footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 32px; }
   .med-row { grid-template-columns: 1fr 1fr; }
   .med-row label:nth-child(1) { grid-column: 1 / -1; }
   h1 { font-size: 1.4rem; }
+}
+@page { size: landscape; margin: 12mm; }
+@media print {
+  body { background: #fff; font-size: 11pt; }
+  .page-header, main > section:not(#print-area), footer { display: none !important; }
+  #print-area { display: block !important; border: 0; padding: 0; margin: 0; }
+  #print-area h2 { font-size: 15pt; margin-bottom: 4px; }
+  #print-area h3 { font-size: 12pt; }
+  #print-area table { font-size: 10pt; }
+  #print-area th, #print-area td { white-space: normal; padding: 5px 4px; }
+  #print-area .table-wrap { overflow: visible; }
+  #print-area ul, #print-area ol, #print-area p { font-size: 10pt; }
+  a { color: #000; text-decoration: none; }
 }
