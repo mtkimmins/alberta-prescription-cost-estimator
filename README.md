@@ -27,6 +27,42 @@ a worked line of arithmetic for every drug, the rates used, and where each
 value came from. All rates are editable in the app, with a reset to the
 Alberta defaults.
 
+## How to use the app
+
+1. Type a drug name in the search box and pick a product from the Alberta
+   lists. The app fills in the unit price and the pricing list (ADBL or
+   non-ADBL) for you.
+2. Enter the **quantity** (number of units, e.g. 90 tablets) and the
+   **days supply**. The base price is unit price × quantity.
+3. You can also type a drug name and base price in by hand — anything typed
+   by hand is left alone, even if you later change the quantity.
+4. Add more medications with **+ Add medication**. The table shows the
+   breakdown per drug, and the summary shows the grand total, the dispensing
+   fees and upcharges within it, and the regimen cost over a duration you
+   pick.
+5. **Download CSV**, **Copy summary**, or **Print summary** for a clean page
+   with the full table, a grand total, a worked line of arithmetic for every
+   drug, the rates used, and where each value came from.
+
+### How it is calculated
+
+For each medication, per fill:
+
+1. **Upcharge 1** = base price × 3% for ADBL-listed drugs, or × 7.5% for
+   drugs priced from the Alberta Blue Cross Drug Price List / compounds.
+2. **Drug cost** = base price + upcharge 1.
+3. **Upcharge 2** = 7% × drug cost, capped at $100 per fill.
+4. **Dispensing fee** = $12.35 if days supply < 84, or $13.50 if ≥ 84 days.
+5. **Total per fill** = drug cost + upcharge 2 + dispensing fee.
+   **$/day** = total ÷ days supply.
+
+The rates are editable in the app under "How it's calculated" → "Rates";
+Reset returns to the Alberta defaults. Days supply sets which dispensing fee
+applies.
+
+Found something wrong? Use the **Report a bug** button at the bottom of the
+app: https://docs.google.com/forms/d/e/1FAIpQLSd1b0Sbrz0AzG-WETO8tHiqq64nTcQpQo-feyp3qfRh4nxPRw/viewform
+
 ## Rates used
 
 Alberta Pharmacy Funding Framework, effective October 1, 2026, in effect to
@@ -84,7 +120,9 @@ a quote or billing advice. A pharmacy's usual-and-customary price, a private
 plan's caps, frequent-dispensing limits, and compound pricing can change the
 amount actually paid. Compounds are not modelled here (in-store compounds
 carry an $18.45 dispensing fee). Verify figures against the current Alberta
-Drug Benefit List / interactive DBL before relying on them.
+Drug Benefit List / interactive DBL before relying on them. Example drugs in
+the sample list are illustrative only — their base prices are made up, not
+ADBL prices.
 
 ## Run locally / deploy
 
