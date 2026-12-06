@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Alberta Community Pharmacy Cost Calculator</title>
+<meta name="description" content="Rough community pharmacy cost for a list of drugs in Alberta: base price + allowable upcharge 1 + allowable upcharge 2 + dispensing fee, by days supply.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="page-header">
+  <h1>Alberta Community Pharmacy Cost Calculator</h1>
+  <p class="subtitle">Rough cost per fill, under the Alberta Pharmacy Funding Framework.
+    Enter a list of drugs &mdash; base price and days supply for each &mdash; and get the
+    breakdown: base price + upcharge&nbsp;1 + upcharge&nbsp;2 + dispensing fee.</p>
+  <p class="privacy">All client-side. Nothing you type leaves your browser.</p>
+</header>
+
+<main>
+  <section class="card" aria-labelledby="settings-heading">
+    <h2 id="settings-heading">Rates <span class="hint">&mdash; Alberta, effective October 1, 2026</span></h2>
+    <p class="explain">Defaults are the current Alberta maximums. Change them if you want to model
+      a different scenario, then use Reset to come back to the published rates.</p>
+    <div class="settings-grid">
+      <label>Dispensing fee, &lt; <span id="threshold-label">84</span> days ($)
+        <input id="fee-short" type="number" min="0" step="0.01" value="12.35">
+      </label>
+      <label>Dispensing fee, &ge; <span id="threshold-label-2">84</span> days ($)
+        <input id="fee-long" type="number" min="0" step="0.01" value="13.50">
+      </label>
+      <label>Days-supply threshold (days)
+        <input id="fee-threshold" type="number" min="1" step="1" value="84">
+      </label>
+      <label>Upcharge 1 &mdash; ADBL-listed drugs (% of base price)
+        <input id="u1-adbl" type="number" min="0" step="0.1" value="3">
+      </label>
+      <label>Upcharge 1 &mdash; non-ADBL / Blue Cross Price List drugs (%)
+        <input id="u1-non-adbl" type="number" min="0" step="0.1" value="7.5">
+      </label>
+      <label>Upcharge 2 (% of base price + upcharge 1)
+        <input id="u2-rate" type="number" min="0" step="0.1" value="7">
+      </label>
+      <label>Upcharge 2 cap per fill ($)
+        <input id="u2-cap" type="number" min="0" step="1" value="100">
+      </label>
+    </div>
+    <div class="row-actions">
+      <button id="reset-rates" type="button" class="secondary">Reset rates to Alberta defaults</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="meds-heading">
+    <h2 id="meds-heading">Your medications</h2>
+    <p class="explain"><strong>Base price</strong> is the Manufacturer&rsquo;s List Price (ADBL) or base
+      price (Blue Cross Price List) <em>for the quantity in this fill</em> &mdash; not per tablet.
+      <strong>Days supply</strong> sets which dispensing fee applies.</p>
+    <div id="med-list"></div>
+    <div class="row-actions">
+      <button id="add-med" type="button">+ Add medication</button>
+      <button id="load-examples" type="button" class="secondary">Load example list</button>
+      <button id="clear-all" type="button" class="secondary">Clear all</button>
+    </div>
+  </section>
+
+  <section class="card" aria-labelledby="results-heading">
+    <h2 id="results-heading">Cost breakdown</h2>
+    <div class="table-wrap">
+      <table id="results-table">
+        <thead>
+          <tr>
+            <th scope="col">Drug</th>
+            <th scope="col" class="num">Base</th>
+            <th scope="col" class="num">Upcharge 1</th>
+            <th scope="col" class="num">Drug cost</th>
+            <th scope="col" class="num">Upcharge 2</th>
+            <th scope="col" class="num">Disp. fee</th>
+            <th scope="col" class="num">Total / fill</th>
+            <th scope="col" class="num">$/ day</th>
+          </tr>
+        </thead>
+        <tbody id="results-body"></tbody>
+        <tfoot id="results-foot"></tfoot>
+      </table>
+    </div>
+    <p id="empty-note" class="explain">Add a medication above to see its cost.</p>
+
+    <div id="summary" class="summary" hidden>
+      <div><span>Medications</span><strong id="sum-count">0</strong></div>
+      <div><span>Grand total (all fills)</span><strong id="sum-total">$0.00</strong></div>
+      <div><span>Of which: dispensing fees</span><strong id="sum-fees">$0.00</strong></div>
+      <div><span>Of which: upcharges 1 + 2</span><strong id="sum-upcharges">$0.00</strong></div>
+      <div><span>Daily cost of this regimen</span><strong id="sum-per-day">$0.00 / day</strong></div>
+    </div>
+
+    <div class="row-actions">
+      <button id="download-csv" type="button" class="secondary">Download CSV</button>
+      <button id="copy-summary" type="button" class="secondary">Copy summary</button>
+    </div>
+    <p id="copy-note" class="explain" role="status"></p>
+  </section>
+
+  <section class="card" aria-labelledby="formula-heading">
+    <h2 id="formula-heading">How it&rsquo;s calculated</h2>
+    <p>For each medication, per fill:</p>
+    <ol class="formula">
+      <li><strong>Upcharge 1</strong> = base price &times; 3% for ADBL-listed drugs, or &times; 7.5% for drugs priced from the Alberta Blue Cross Drug Price List / compounds.</li>
+      <li><strong>Drug cost</strong> = base price + upcharge 1.</li>
+      <li><strong>Upcharge 2</strong> = 7% &times; drug cost, capped at $100 per fill.</li>
+      <li><strong>Dispensing fee</strong> = $12.35 if days supply &lt; 84, or $13.50 if &ge; 84 days.</li>
+      <li><strong>Total per fill</strong> = drug cost + upcharge 2 + dispensing fee. <strong>$/day</strong> = total &divide; days supply.</li>
+    </ol>
+    <h3>Sources &amp; caveats</h3>
+    <ul>
+      <li>Dispensing fees: <a href="https://www.alberta.ca/pharmacy-services-and-fees">Alberta.ca &mdash; Pharmacy services and fees</a> (framework in effect to March 31, 2029).</li>
+      <li>Upcharges: Alberta Blue Cross Pharmacy Reference Guide and the NPDUIS markup policies &mdash; allowable upcharge 1 is 3% of the Manufacturer&rsquo;s List Price (7.5% of base price for non-ADBL drugs), allowable upcharge 2 is 7% of (base + upcharge 1) to a maximum of $100.</li>
+      <li>This is a <strong>rough estimate of the maximum allowable under the public plan</strong>, not a quote. A pharmacy&rsquo;s usual-and-customary price, a private plan&rsquo;s caps, frequent-dispensing limits, and compound pricing can all change the amount actually paid. Compounds are not modelled here (in-store compounds carry an $18.45 dispensing fee).</li>
+      <li>Example drugs in the sample list are illustrative only &mdash; their base prices are made up, not ADBL prices.</li>
+    </ul>
+  </section>
+</main>
+
+<footer>
+  <p>Rough estimate for education and planning only &mdash; not billing advice. Verify against the current Alberta Drug Benefit List / interactive DBL before relying on a figure.</p>
+</footer>
+
+<script src="app.js"></script>
+</body>
+</html>
