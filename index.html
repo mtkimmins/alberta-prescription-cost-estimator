@@ -53,7 +53,8 @@
     <h2 id="meds-heading">Your medications</h2>
     <p class="explain"><strong>Base price</strong> is the Manufacturer&rsquo;s List Price (ADBL) or base
       price (Blue Cross Price List) <em>for the quantity in this fill</em> &mdash; not per tablet.
-      <strong>Days supply</strong> sets which dispensing fee applies.</p>
+      <strong>Days supply</strong> sets which dispensing fee applies.
+      <strong>Quantity</strong> (optional, e.g. &ldquo;90 tablets&rdquo;) is shown on the printed summary.</p>
     <div id="med-list"></div>
     <div class="row-actions">
       <button id="add-med" type="button">+ Add medication</button>
@@ -95,8 +96,48 @@
     <div class="row-actions">
       <button id="download-csv" type="button" class="secondary">Download CSV</button>
       <button id="copy-summary" type="button" class="secondary">Copy summary</button>
+      <button id="print-summary" type="button" class="secondary">Print summary</button>
     </div>
     <p id="copy-note" class="explain" role="status"></p>
+  </section>
+
+  <section id="print-area" class="card print-only" aria-label="Printable summary">
+    <h2>Alberta Community Pharmacy Cost Estimate</h2>
+    <p id="print-meta"></p>
+    <p id="print-rates"></p>
+    <div class="table-wrap">
+      <table id="print-table">
+        <thead>
+          <tr>
+            <th scope="col">Medication</th>
+            <th scope="col">Quantity</th>
+            <th scope="col" class="num">Days supply</th>
+            <th scope="col" class="num">Base price</th>
+            <th scope="col" class="num">Upcharge 1</th>
+            <th scope="col" class="num">Drug cost</th>
+            <th scope="col" class="num">Upcharge 2</th>
+            <th scope="col" class="num">Dispensing fee</th>
+            <th scope="col" class="num">Total / fill</th>
+            <th scope="col" class="num">$/ day</th>
+          </tr>
+        </thead>
+        <tbody id="print-body"></tbody>
+        <tfoot id="print-foot"></tfoot>
+      </table>
+    </div>
+    <p id="print-totals"></p>
+    <h3>How the total was arrived at</h3>
+    <p>For each medication, per fill: drug cost = base price + upcharge 1; total = drug cost + upcharge 2 + dispensing fee; $/day = total &divide; days supply. The worked lines below show that arithmetic for every drug on this list.</p>
+    <div id="print-workings"></div>
+    <h3>Where the values came from</h3>
+    <ul>
+      <li><strong>Base price</strong> — entered here for each drug: the Manufacturer&rsquo;s List Price (Alberta Drug Benefit List) or base price (Alberta Blue Cross Drug Price List) for the quantity in that fill.</li>
+      <li><strong>Upcharge 1</strong> — allowable rate from the Alberta Blue Cross Pharmacy Reference Guide / NPDUIS markup policies: 3% of the Manufacturer&rsquo;s List Price for ADBL-listed drugs, 7.5% of base price for non-ADBL drugs. The rate used for each drug is shown in its worked line.</li>
+      <li><strong>Upcharge 2</strong> — 7% of (base price + upcharge 1), capped at $100 per fill. A * in the table means the $100 cap applied.</li>
+      <li><strong>Dispensing fee</strong> — Alberta Pharmacy Funding Framework, effective October 1, 2026 (in effect to March 31, 2029): $12.35 for a days supply under 84 days, $13.50 for 84 days or more. Source: <span class="print-url">alberta.ca/pharmacy-services-and-fees</span>.</li>
+      <li><strong>Rates above</strong> are the rates entered in the calculator at the time of printing — if they were changed from the Alberta defaults, the changed rates are what was used, and they are printed at the top of this page.</li>
+    </ul>
+    <p><strong>Rough estimate of the maximum allowable under the public plan</strong> — not a quote and not billing advice. A pharmacy&rsquo;s usual-and-customary price, a private plan&rsquo;s caps, frequent-dispensing limits, and compound pricing can change the amount actually paid. Verify figures against the current Alberta Drug Benefit List / interactive DBL before relying on them.</p>
   </section>
 
   <section class="card" aria-labelledby="formula-heading">
