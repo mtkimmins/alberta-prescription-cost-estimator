@@ -51,10 +51,15 @@
 
   <section class="card" aria-labelledby="meds-heading">
     <h2 id="meds-heading">Your medications</h2>
-    <p class="explain"><strong>Base price</strong> is the Manufacturer&rsquo;s List Price (ADBL) or base
-      price (Blue Cross Price List) <em>for the quantity in this fill</em> &mdash; not per tablet.
-      <strong>Days supply</strong> sets which dispensing fee applies.
-      <strong>Quantity</strong> (optional, e.g. &ldquo;90 tablets&rdquo;) is shown on the printed summary.</p>
+    <p class="explain">Type a drug name to search the Alberta lists, pick a product, then enter
+      the <strong>quantity</strong> (number of units, e.g. 90 tablets) and
+      <strong>days supply</strong>. The <strong>base price</strong> is filled in
+      automatically as unit price &times; quantity — you can still type it in by
+      hand, and anything typed by hand is left alone. Days supply sets which
+      dispensing fee applies.</p>
+    <p class="explain" id="drug-lists-note">Drug search uses the ADBL price file (December 1, 2026) and the Alberta Blue
+      Cross Drug Price List (November 13, 2026). Prices are per unit; check the
+      interactive DBL for the latest. The lists load when you start typing.</p>
     <div id="med-list"></div>
     <div class="row-actions">
       <button id="add-med" type="button">+ Add medication</button>
