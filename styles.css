@@ -91,6 +91,29 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .med-suggest button:last-child { border-bottom: 0; }
 .med-suggest button:hover, .med-suggest button.active { background: var(--accent-soft); }
 .med-suggest .src { font-size: 0.8rem; color: var(--muted); }
+.list-tag {
+  display: inline-block;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #fff;
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-right: 4px;
+  vertical-align: 1px;
+}
+.list-tag.adbl { background: #0b6e4f; }
+.list-tag.abcdpl { background: #1f6feb; }
+.med-suggest button.src-adbl { border-left: 4px solid #0b6e4f; }
+.med-suggest button.src-abcdpl { border-left: 4px solid #1f6feb; }
+.med-suggest button.lca-match { font-weight: 700; }
+#summary-duration {
+  font: inherit;
+  padding: 2px 4px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: #fff;
+  color: var(--ink);
+}
 .med-suggest .loading { padding: 8px 10px; color: var(--muted); font-size: 0.92rem; }
 .med-source { grid-column: 1 / -1; font-size: 0.85rem; color: var(--muted); }
 .med-source:empty { display: none; }
