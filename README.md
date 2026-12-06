@@ -20,7 +20,7 @@ and you can still type a base price in by hand. The app shows the full
 breakdown per drug, totals across the list, cost per day, and lets you
 download the results as CSV. The summary also shows the regimen cost over a
 duration you pick — the options come from the days supplies you entered,
-plus a week, a month, 3 months, 6 months and a year. The Print summary button prints a clean page with the full table —
+plus a week, a month, and 3 months. The Print summary button prints a clean page with the full table —
 medication, quantity, days supply, base price, upcharge 1, drug cost,
 upcharge 2, dispensing fee, total per fill and $/day — plus a grand total,
 a worked line of arithmetic for every drug, the rates used, and where each
