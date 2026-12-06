@@ -19,10 +19,15 @@ enters to get the base price for the fill.
 
 For ADBL products the file gives both the product's own Price (the
 Manufacturer's List Price per unit) and, where the product is interchangeable,
-an LCA / MAC Price — the price the plan actually reimburses per unit. The app
-uses the LCA / MAC price when one exists, otherwise the Price, and shows both
-so the choice is visible. ADBL rows with no price at all (47, mostly devices
-and supplies) are left out of the search.
+an LCA / MAC Price — the price insurance would reimburse per unit. The app is
+a raw-cost calculator: it uses the list Price, and keeps the LCA / MAC price
+in the data so it can be shown for reference. ADBL rows with no price at all
+(47, mostly devices and supplies) are left out of the search.
+
+Run with no arguments to rebuild from data/adbl-price-file.xlsx and
+data/abcdpl.xlsx using the dates below, or pass --adbl-file/--dpl-file and
+--dpl-date (the ADBL date is read from the workbook's dated sheet name).
+`scripts/check-drug-list-updates.py` calls this with freshly downloaded files.
 
 Output:
   drugs-adbl.json    {"meta": {...}, "drugs": [...]}
@@ -32,7 +37,9 @@ str (strength, ADBL only), route, form, mfr, unit (unit of issue; for ADBL
 the Form is used as the unit), price (unit price), lca (LCA/MAC unit price
 or null, ADBL only).
 """
+import argparse
 import json
+import re
 import openpyxl
 from pathlib import Path
 
@@ -40,12 +47,13 @@ HERE = Path(__file__).resolve().parent.parent
 DATA = HERE / "data"
 
 ADBL_FILE = DATA / "adbl-price-file.xlsx"
-ADBL_SHEET = "December 1, 2026"
-ADBL_DATE = "December 1, 2026"
-
 DPL_FILE = DATA / "abcdpl.xlsx"
 DPL_SHEET = "ABCDPL_Complete"
-DPL_DATE = "November 13, 2026"
+DPL_DATE = "November 5, 2026"  # file date from ABCDPL_2026_11_05.xlsx (the price-files page lists it as published November 13, 2026)
+
+DATE_SHEET_RE = re.compile(
+    r"^(January|February|March|April|May|June|July|August|September|October|November|December) \d{1,2}, \d{4}$"
+)
 
 
 def fnum(v):
@@ -57,9 +65,18 @@ def fnum(v):
         return None
 
 
-def build_adbl():
-    wb = openpyxl.load_workbook(ADBL_FILE, read_only=True, data_only=True)
-    ws = wb[ADBL_SHEET]
+def dated_sheet_name(wb):
+    """The ADBL price file names its main sheet after its effective date."""
+    for name in wb.sheetnames:
+        if DATE_SHEET_RE.match(name):
+            return name
+    return None
+
+
+def build_adbl(adbl_file):
+    wb = openpyxl.load_workbook(adbl_file, read_only=True, data_only=True)
+    sheet = dated_sheet_name(wb) or wb.sheetnames[0]
+    ws = wb[sheet]
     rows = list(ws.iter_rows(values_only=True))
     hdr = rows[0]
     drugs, skipped = [], 0
@@ -88,17 +105,17 @@ def build_adbl():
         "meta": {
             "list": "ADBL",
             "title": "Alberta Drug Benefit List price file",
-            "date": ADBL_DATE,
+            "date": sheet,
             "source": "https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php",
             "count": len(drugs),
-            "note": "Unit price per unit of issue. LCA/MAC price used when present.",
+            "note": "Unit list price per unit of issue. LCA/MAC price shown for reference only.",
         },
         "drugs": drugs,
     }, skipped
 
 
-def build_dpl():
-    wb = openpyxl.load_workbook(DPL_FILE, read_only=True, data_only=True)
+def build_dpl(dpl_file, dpl_date):
+    wb = openpyxl.load_workbook(dpl_file, read_only=True, data_only=True)
     ws = wb[DPL_SHEET]
     rows = list(ws.iter_rows(values_only=True))
     hdr = rows[0]
@@ -127,7 +144,7 @@ def build_dpl():
         "meta": {
             "list": "ABCDPL",
             "title": "Alberta Blue Cross Drug Price List",
-            "date": DPL_DATE,
+            "date": dpl_date,
             "source": "https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php",
             "count": len(drugs),
             "note": "Base price per unit of issue.",
@@ -137,12 +154,18 @@ def build_dpl():
 
 
 def main():
-    adbl, skipped = build_adbl()
-    dpl = build_dpl()
+    ap = argparse.ArgumentParser(description=__doc__)
+    ap.add_argument("--adbl-file", type=Path, default=ADBL_FILE)
+    ap.add_argument("--dpl-file", type=Path, default=DPL_FILE)
+    ap.add_argument("--dpl-date", default=DPL_DATE,
+                    help="Publication date shown for the ABCDPL (from its filename date, e.g. 'November 5, 2026')")
+    args = ap.parse_args()
+    adbl, skipped = build_adbl(args.adbl_file)
+    dpl = build_dpl(args.dpl_file, args.dpl_date)
     for name, payload in [("drugs-adbl.json", adbl), ("drugs-abcdpl.json", dpl)]:
         out = HERE / name
         out.write_text(json.dumps(payload, separators=(",", ":")), encoding="utf-8")
-        print(f"{name}: {payload['meta']['count']} drugs, {out.stat().st_size // 1024} KB")
+        print(f"{name}: {payload['meta']['count']} drugs, {out.stat().st_size // 1024} KB, date {payload['meta']['date']}")
     print(f"ADBL rows skipped (no price): {skipped}")
 
 
