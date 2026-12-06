@@ -193,8 +193,9 @@ function pickDrug(row, d) {
   row.querySelector(".med-kind").value = d.s === "A" ? "adbl" : "non-adbl";
   const priceBits = [`${money(d.unitPrice)} per ${d.unit || "unit"}`];
   if (d.lca != null && d.lca !== d.price) priceBits.push(`MAC ${money(d.lca)}`);
-  row.querySelector(".med-source").textContent =
-    `${d.label} · DIN ${d.din} · ${priceBits.join(" · ")}${d.mfr ? " · " + d.mfr : ""}${d.gen ? " · " + d.gen : ""}`;
+  if (d.lca != null && d.lca === d.price) priceBits.push("LCA price");
+  row.querySelector(".med-source").innerHTML =
+    `<span class="list-tag ${d.s === "A" ? "adbl" : "abcdpl"}">${d.label}</span> DIN ${escapeHtml(d.din)} · ${priceBits.join(" · ")}${d.mfr ? " · " + escapeHtml(d.mfr) : ""}${d.gen ? " · " + escapeHtml(d.gen) : ""}`;
   hideSuggest(row);
   autoBase(row);
   render();
@@ -219,10 +220,14 @@ function showSuggest(row, matches, loading) {
       const b = document.createElement("button");
       b.type = "button";
       b.dataset.index = String(i);
+      // Green for ADBL, blue for ABCDPL; bold when the list price IS the LCA price.
+      b.className = d.s === "A" ? "src-adbl" : "src-abcdpl";
+      if (d.s === "A" && d.lca != null && d.lca === d.price) b.classList.add("lca-match");
       const priceBits = `${money(d.unitPrice)} per ${d.unit || "unit"}`;
       const lcaBits = d.lca != null && d.lca !== d.price ? ` (MAC ${money(d.lca)})` : "";
+      const lcaTag = d.s === "A" && d.lca != null && d.lca === d.price ? " · LCA" : "";
       b.innerHTML = `<strong>${escapeHtml(d.name)}</strong><br>` +
-        `<span class="src">${d.label} · DIN ${escapeHtml(d.din)} · ${priceBits}${lcaBits}${d.mfr ? " · " + escapeHtml(d.mfr) : ""}${d.gen ? " · " + escapeHtml(d.gen) : ""}</span>`;
+        `<span class="src"><span class="list-tag ${d.s === "A" ? "adbl" : "abcdpl"}">${d.label}</span> DIN ${escapeHtml(d.din)} · ${priceBits}${lcaBits}${lcaTag}${d.mfr ? " · " + escapeHtml(d.mfr) : ""}${d.gen ? " · " + escapeHtml(d.gen) : ""}</span>`;
       b.addEventListener("mousedown", (e) => {
         e.preventDefault();
         pickDrug(row, d);
@@ -298,9 +303,43 @@ function render() {
     document.getElementById("sum-total").textContent = money(tTotal);
     document.getElementById("sum-fees").textContent = money(tFee);
     document.getElementById("sum-upcharges").textContent = money(tU1 + tU2);
-    document.getElementById("sum-per-day").textContent = money(tPerDay) + " / day";
   }
+  updateSummaryDuration(valid, tPerDay);
   renderPrint(valid, s, { tBase, tU1, tDrug, tU2, tFee, tTotal, tPerDay });
+}
+
+function formatDuration(days) {
+  if (days === 7) return "1 week (7 days)";
+  if (days === 30) return "1 month (30 days)";
+  if (days === 90) return "3 months (90 days)";
+  if (days === 180) return "6 months (180 days)";
+  if (days === 365) return "1 year (365 days)";
+  return `${days} days`;
+}
+
+// Duration options come from the days supplies entered, plus standard ones.
+// The total shown is the regimen's daily cost × the chosen duration.
+function updateSummaryDuration(valid, tPerDay) {
+  const select = document.getElementById("summary-duration");
+  const previous = select.value;
+  const entered = [...new Set(valid.map((m) => m.days).filter((d) => d > 0))];
+  const days = [...new Set([...entered, 7, 30, 90, 180, 365])].sort((a, b) => a - b);
+  select.innerHTML = "";
+  for (const d of days) {
+    const opt = document.createElement("option");
+    opt.value = String(d);
+    opt.textContent = formatDuration(d);
+    select.appendChild(opt);
+  }
+  // Keep the user's choice when it is still offered; otherwise default to
+  // the first days supply entered, or 30 days.
+  if (days.includes(Number(previous))) {
+    select.value = previous;
+  } else {
+    select.value = String(entered[0] || 30);
+  }
+  const chosen = Number(select.value);
+  document.getElementById("sum-period-total").textContent = money(tPerDay * chosen);
 }
 
 function renderPrint(valid, s, t) {
@@ -363,10 +402,12 @@ function renderPrint(valid, s, t) {
     <td class="num"><strong>${money(t.tTotal)}</strong></td>
     <td class="num"><strong>${money(t.tPerDay)}</strong></td>`;
   foot.appendChild(tr);
+  const duration = Number(document.getElementById("summary-duration").value || 30);
   document.getElementById("print-totals").textContent =
     `Grand total for ${valid.length} medication(s): ${money(t.tTotal)} ` +
     `(base prices ${money(t.tBase)} + upcharges ${money(t.tU1 + t.tU2)} + dispensing fees ${money(t.tFee)}). ` +
-    `Daily cost of this regimen: ${money(t.tPerDay)} per day.`;
+    `Daily cost of this regimen: ${money(t.tPerDay)} per day; ` +
+    `cost over ${formatDuration(duration)}: ${money(t.tPerDay * duration)} (daily cost × ${duration} days, assuming steady refills).`;
 }
 
 function escapeHtml(s) {
@@ -471,6 +512,7 @@ document.getElementById("download-csv").addEventListener("click", () => {
   a.click();
   URL.revokeObjectURL(a.href);
 });
+document.getElementById("summary-duration").addEventListener("change", render);
 document.getElementById("print-summary").addEventListener("click", () => {
   render();
   window.print();
@@ -482,7 +524,8 @@ document.getElementById("copy-summary").addEventListener("click", async () => {
     await navigator.clipboard.writeText(
       `Alberta pharmacy estimate — total ${document.getElementById("sum-total").textContent} ` +
       `for ${document.getElementById("sum-count").textContent} medication(s), ` +
-      `${document.getElementById("sum-per-day").textContent}.`);
+      `${document.getElementById("sum-period-total").textContent} over ` +
+      `${document.getElementById("summary-duration").selectedOptions[0].textContent}.`);
     note.textContent = "Summary copied.";
   } catch {
     note.textContent = "Copy didn’t work in this browser — use Download CSV instead.";
