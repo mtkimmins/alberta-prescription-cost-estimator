@@ -18,7 +18,9 @@ the unit price and pricing list for you. Enter the quantity (number of units)
 and days supply for each medication; the base price is unit price × quantity,
 and you can still type a base price in by hand. The app shows the full
 breakdown per drug, totals across the list, cost per day, and lets you
-download the results as CSV. The Print summary button prints a clean page with the full table —
+download the results as CSV. The summary also shows the regimen cost over a
+duration you pick — the options come from the days supplies you entered,
+plus a week, a month, 3 months, 6 months and a year. The Print summary button prints a clean page with the full table —
 medication, quantity, days supply, base price, upcharge 1, drug cost,
 upcharge 2, dispensing fee, total per fill and $/day — plus a grand total,
 a worked line of arithmetic for every drug, the rates used, and where each
@@ -56,7 +58,9 @@ unit price is the product's own list price (the Manufacturer's List Price).
 For ADBL products the file also gives an LCA / MAC price where the product is
 interchangeable — that is the price insurance would reimburse per unit, so it
 is shown alongside the list price for reference but is not used in the math.
-The lists are snapshots: check the interactive DBL for the latest prices.
+In the search dropdown, ADBL products are green and ABCDPL products are blue,
+and an option is bold when its list price is the LCA price. The lists are
+snapshots: check the interactive DBL for the latest prices.
 Note the drug search needs the page served over HTTP — opening `index.html`
 straight from disk, the lists cannot load and you type everything in by hand
 instead.
