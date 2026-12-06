@@ -26,9 +26,10 @@ const EXAMPLES = [
 // --- Drug lists (ADBL + ABCDPL), loaded lazily on first search ---
 // The JSON files list a UNIT price per unit of issue (tablet, capsule, mL…).
 // The app multiplies it by the quantity entered to get the base price.
-// For ADBL products the LCA / MAC price, when one exists, is what the plan
-// reimburses per unit, so it is used as the unit price and the list price is
-// shown alongside it.
+// This is a raw-cost calculator: the unit price is the product's own list
+// price (the Manufacturer's List Price). Where the ADBL also gives an
+// LCA / MAC price — the price insurance would reimburse per unit — it is
+// shown for reference but is NOT used in the math.
 let DRUGS = null; // [{s, din, name, gen, str, route, form, mfr, unit, price, lca, label}]
 let drugsLoading = null;
 
@@ -41,7 +42,7 @@ async function loadDrugs() {
       fetch("drugs-abcdpl.json").then((r) => r.json()),
     ]);
     const all = [];
-    for (const d of adbl.drugs) all.push({ ...d, label: "ADBL", unitPrice: d.lca ?? d.price });
+    for (const d of adbl.drugs) all.push({ ...d, label: "ADBL", unitPrice: d.price });
     for (const d of dpl.drugs) all.push({ ...d, label: "ABCDPL", unitPrice: d.price });
     DRUGS = all;
     const note = document.getElementById("drug-lists-note");
@@ -191,8 +192,7 @@ function pickDrug(row, d) {
   row.dataset.baseOverride = "";
   row.querySelector(".med-kind").value = d.s === "A" ? "adbl" : "non-adbl";
   const priceBits = [`${money(d.unitPrice)} per ${d.unit || "unit"}`];
-  if (d.lca != null && d.lca !== d.price) priceBits.push(`list price ${money(d.price)}`);
-  if (d.lca != null && d.lca === d.price) priceBits.push("LCA price");
+  if (d.lca != null && d.lca !== d.price) priceBits.push(`MAC ${money(d.lca)}`);
   row.querySelector(".med-source").textContent =
     `${d.label} · DIN ${d.din} · ${priceBits.join(" · ")}${d.mfr ? " · " + d.mfr : ""}${d.gen ? " · " + d.gen : ""}`;
   hideSuggest(row);
@@ -220,7 +220,7 @@ function showSuggest(row, matches, loading) {
       b.type = "button";
       b.dataset.index = String(i);
       const priceBits = `${money(d.unitPrice)} per ${d.unit || "unit"}`;
-      const lcaBits = d.lca != null && d.lca !== d.price ? ` (list ${money(d.price)})` : "";
+      const lcaBits = d.lca != null && d.lca !== d.price ? ` (MAC ${money(d.lca)})` : "";
       b.innerHTML = `<strong>${escapeHtml(d.name)}</strong><br>` +
         `<span class="src">${d.label} · DIN ${escapeHtml(d.din)} · ${priceBits}${lcaBits}${d.mfr ? " · " + escapeHtml(d.mfr) : ""}${d.gen ? " · " + escapeHtml(d.gen) : ""}</span>`;
       b.addEventListener("mousedown", (e) => {
@@ -340,7 +340,7 @@ function renderPrint(valid, s, t) {
     const p = document.createElement("p");
     const baseBits = m.unitPrice != null && m.quantity > 0
       ? `Base price ${money(m.base)} = ${m.quantity} × ${money(m.unitPrice)} per ${m.unit || "unit"}` +
-        (m.lca != null && m.lca !== m.listPrice ? ` (LCA price; list price ${money(m.listPrice)})` : "") +
+        (m.lca != null && m.lca !== m.listPrice ? ` (list price; MAC price ${money(m.lca)})` : "") +
         (m.source ? ` (${m.source}${m.din ? ", DIN " + m.din : ""}). ` : ". ")
       : "";
     p.textContent =
@@ -376,10 +376,10 @@ function escapeHtml(s) {
 function toCSV() {
   const s = readSettings();
   const meds = readMeds().filter((m) => m.base > 0 && m.days > 0);
-  const lines = [["Drug", "DIN", "Source", "Quantity", "Unit", "Days supply", "Unit price", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
+  const lines = [["Drug", "DIN", "Source", "Quantity", "Unit", "Days supply", "Unit price", "MAC price", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
   for (const m of meds) {
     const r = calcRow(m.base, m.days, m.kind, s);
-    const row = [m.name, m.din, m.source, m.quantity, m.unit, m.days, m.unitPrice, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
+    const row = [m.name, m.din, m.source, m.quantity, m.unit, m.days, m.unitPrice, m.lca, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
       .map((v) => (typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : (v == null ? "" : Number(v).toFixed(2))));
     lines.push(row.join(","));
   }
