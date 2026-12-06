@@ -46,19 +46,32 @@ products):
 - **ADBL price file** (December 1, 2026, 6,007 products) — the Alberta Drug
   Benefit List, Human Services, Palliative Coverage and APHAP price file.
   [Price files page](https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php)
-- **Alberta Blue Cross Drug Price List** (November 13, 2026, 5,870 products).
+- **Alberta Blue Cross Drug Price List** (file dated November 5, 2026, 5,870
+  products).
   [Price files page](https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php)
 
 Both files list a **unit price** (per tablet, capsule, mL, …), so the base
-price for a fill is unit price × quantity. For ADBL products the file also
-gives an LCA / MAC price where the product is interchangeable — that is the
-price the plan reimburses per unit, so the app uses it as the unit price when
-one exists and shows the list price alongside it. The lists are snapshots:
-check the interactive DBL for the latest prices, and re-run
-`scripts/build-drugs-json.py` (after downloading the new Excel files into
-`data/`, which is not committed) to refresh them. Note the drug search needs
-the page served over HTTP — opening `index.html` straight from disk, the
-lists cannot load and you type everything in by hand instead.
+price for a fill is unit price × quantity. This is a raw-cost calculator: the
+unit price is the product's own list price (the Manufacturer's List Price).
+For ADBL products the file also gives an LCA / MAC price where the product is
+interchangeable — that is the price insurance would reimburse per unit, so it
+is shown alongside the list price for reference but is not used in the math.
+The lists are snapshots: check the interactive DBL for the latest prices.
+Note the drug search needs the page served over HTTP — opening `index.html`
+straight from disk, the lists cannot load and you type everything in by hand
+instead.
+
+## Keeping the drug lists updated
+
+A GitHub Actions workflow (`.github/workflows/update-drug-lists.yml`) runs
+every Sunday at 07:00 UTC and checks whether Alberta Blue Cross has published
+new price files. It probes the dated file URLs directly (the publications
+page itself blocks automated requests), downloads the newest ADBL and ABCDPL
+files, rebuilds the JSON with `scripts/check-drug-list-updates.py` and
+`scripts/build-drugs-json.py`, and commits the result to `main` only if the
+drug data actually changed. You can also run it by hand from the Actions tab
+(Run workflow). To refresh the lists yourself, download the new Excel files
+into `data/` (not committed) and run `python3 scripts/build-drugs-json.py`.
 
 ## Caveats
 
