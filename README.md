@@ -13,10 +13,12 @@ list of drugs in Alberta, per fill:
 - **Dispensing fee** — $12.35 when days supply is under 84 days, $13.50 when
   it is 84 days or more.
 
-Enter a drug name, base price, days supply, and optional quantity (e.g.
-"90 tablets") for each medication. The app shows the full breakdown per drug,
-totals across the list, cost per day, and lets you download the results as
-CSV. The Print summary button prints a clean page with the full table —
+Type a drug name and pick a product from the Alberta lists — the app fills in
+the unit price and pricing list for you. Enter the quantity (number of units)
+and days supply for each medication; the base price is unit price × quantity,
+and you can still type a base price in by hand. The app shows the full
+breakdown per drug, totals across the list, cost per day, and lets you
+download the results as CSV. The Print summary button prints a clean page with the full table —
 medication, quantity, days supply, base price, upcharge 1, drug cost,
 upcharge 2, dispensing fee, total per fill and $/day — plus a grand total,
 a worked line of arithmetic for every drug, the rates used, and where each
@@ -34,6 +36,29 @@ March 31, 2029:
   for non-ADBL drugs); allowable upcharge 2: 7% of (base + upcharge 1) to a
   maximum of $100 — Alberta Blue Cross Pharmacy Reference Guide; NPDUIS
   markup policies.
+
+## Drug search
+
+Typing a drug name searches two Alberta Blue Cross price files, loaded
+lazily from this repo when you start typing (about 2 MB of JSON, 11,877
+products):
+
+- **ADBL price file** (December 1, 2026, 6,007 products) — the Alberta Drug
+  Benefit List, Human Services, Palliative Coverage and APHAP price file.
+  [Price files page](https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php)
+- **Alberta Blue Cross Drug Price List** (November 13, 2026, 5,870 products).
+  [Price files page](https://www.ab.bluecross.ca/provider/type/pharmacy/price-files.php)
+
+Both files list a **unit price** (per tablet, capsule, mL, …), so the base
+price for a fill is unit price × quantity. For ADBL products the file also
+gives an LCA / MAC price where the product is interchangeable — that is the
+price the plan reimburses per unit, so the app uses it as the unit price when
+one exists and shows the list price alongside it. The lists are snapshots:
+check the interactive DBL for the latest prices, and re-run
+`scripts/build-drugs-json.py` (after downloading the new Excel files into
+`data/`, which is not committed) to refresh them. Note the drug search needs
+the page served over HTTP — opening `index.html` straight from disk, the
+lists cannot load and you type everything in by hand instead.
 
 ## Caveats
 
