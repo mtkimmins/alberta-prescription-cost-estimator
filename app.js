@@ -18,10 +18,71 @@ const DEFAULTS = {
 };
 
 const EXAMPLES = [
-  { name: "Example — atorvastatin 20 mg", quantity: "30 tablets", base: 24.50, days: 30, kind: "adbl" },
-  { name: "Example — sitagliptin 100 mg", quantity: "90 tablets", base: 86.00, days: 90, kind: "adbl" },
-  { name: "Example — non-ADBL drug", quantity: "30 tablets", base: 12.10, days: 30, kind: "non-adbl" },
+  { name: "Example — atorvastatin 20 mg", quantity: 30, base: 24.50, days: 30, kind: "adbl" },
+  { name: "Example — sitagliptin 100 mg", quantity: 90, base: 86.00, days: 90, kind: "adbl" },
+  { name: "Example — non-ADBL drug", quantity: 30, base: 12.10, days: 30, kind: "non-adbl" },
 ];
+
+// --- Drug lists (ADBL + ABCDPL), loaded lazily on first search ---
+// The JSON files list a UNIT price per unit of issue (tablet, capsule, mL…).
+// The app multiplies it by the quantity entered to get the base price.
+// For ADBL products the LCA / MAC price, when one exists, is what the plan
+// reimburses per unit, so it is used as the unit price and the list price is
+// shown alongside it.
+let DRUGS = null; // [{s, din, name, gen, str, route, form, mfr, unit, price, lca, label}]
+let drugsLoading = null;
+
+async function loadDrugs() {
+  if (DRUGS) return DRUGS;
+  if (drugsLoading) return drugsLoading;
+  drugsLoading = (async () => {
+    const [adbl, dpl] = await Promise.all([
+      fetch("drugs-adbl.json").then((r) => r.json()),
+      fetch("drugs-abcdpl.json").then((r) => r.json()),
+    ]);
+    const all = [];
+    for (const d of adbl.drugs) all.push({ ...d, label: "ADBL", unitPrice: d.lca ?? d.price });
+    for (const d of dpl.drugs) all.push({ ...d, label: "ABCDPL", unitPrice: d.price });
+    DRUGS = all;
+    const note = document.getElementById("drug-lists-note");
+    if (note) {
+      note.textContent =
+        `Drug search: ${adbl.meta.title} (${adbl.meta.date}, ${adbl.meta.count.toLocaleString()} products) · ` +
+        `${dpl.meta.title} (${dpl.meta.date}, ${dpl.meta.count.toLocaleString()} products). ` +
+        `Prices are per unit; check the interactive DBL for the latest.`;
+    }
+    return DRUGS;
+  })().catch((err) => {
+    drugsLoading = null;
+    const note = document.getElementById("drug-lists-note");
+    if (note) note.textContent = "Drug lists could not be loaded — open this page from the live site or a web server to search, or type everything in by hand.";
+    throw err;
+  });
+  return drugsLoading;
+}
+
+// Pure search: every query token must appear in name, generic name, or DIN.
+// Name matches rank first, then generic-name matches, then DIN matches.
+function searchDrugs(query, drugs, limit = 8) {
+  const tokens = query.toLowerCase().split(/\s+/).filter(Boolean);
+  if (tokens.length === 0 || !drugs) return [];
+  const scored = [];
+  for (const d of drugs) {
+    const name = d.name.toLowerCase();
+    const gen = (d.gen || "").toLowerCase();
+    const din = d.din.replace(/^0+/, "");
+    const hay = name + " " + gen + " " + d.din + " " + din;
+    if (!tokens.every((t) => hay.includes(t))) continue;
+    let score = 0;
+    if (name.startsWith(tokens[0])) score += 100;
+    else if (name.includes(query.toLowerCase())) score += 50;
+    if (gen.startsWith(tokens[0])) score += 30;
+    if (d.din.includes(tokens[0]) || din === tokens[0]) score += 40;
+    scored.push([score, d]);
+  }
+  scored.sort((a, b) => b[0] - a[0] || a[1].name.localeCompare(b[1].name));
+  return scored.slice(0, limit).map(([, d]) => d);
+}
 
 function calcRow(base, days, kind, s) {
   const u1Rate = kind === "non-adbl" ? s.u1NonAdbl : s.u1Adbl;
@@ -62,10 +123,16 @@ function readSettings() {
 function readMeds() {
   return [...document.querySelectorAll(".med-row")].map((row) => ({
     name: row.querySelector(".med-name").value.trim() || "Unnamed drug",
-    quantity: row.querySelector(".med-quantity").value.trim(),
+    quantity: parseFloat(row.querySelector(".med-quantity").value) || 0,
     base: parseFloat(row.querySelector(".med-base").value) || 0,
     days: Math.max(0, Math.round(parseFloat(row.querySelector(".med-days").value) || 0)),
     kind: row.querySelector(".med-kind").value,
+    din: row.dataset.din || "",
+    source: row.dataset.source || "",
+    unit: row.dataset.unit || "",
+    unitPrice: parseFloat(row.dataset.unitPrice) || null,
+    listPrice: parseFloat(row.dataset.listPrice) || null,
+    lca: parseFloat(row.dataset.lca) || null,
   }));
 }
 
@@ -73,13 +140,14 @@ function medRowTemplate(med) {
   const row = document.createElement("div");
   row.className = "med-row";
   row.innerHTML = `
-    <label>Drug name
-      <input class="med-name" type="text" placeholder="e.g. atorvastatin 20 mg" value="">
+    <label class="med-search">Drug — type to search the ADBL / ABCDPL
+      <input class="med-name" type="text" autocomplete="off" placeholder="e.g. atorvastatin" value="">
+      <div class="med-suggest" hidden></div>
     </label>
-    <label>Quantity
-      <input class="med-quantity" type="text" placeholder="e.g. 90 tablets" value="">
+    <label>Quantity (units)
+      <input class="med-quantity" type="number" min="0" step="any" placeholder="e.g. 90" value="">
     </label>
-    <label>Base price ($)
+    <label>Base price ($) — auto
       <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
     </label>
     <label>Days supply
@@ -91,15 +159,95 @@ function medRowTemplate(med) {
         <option value="non-adbl">Non-ADBL — upcharge 1 is 7.5%</option>
       </select>
     </label>
-    <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>`;
+    <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>
+    <div class="med-source" aria-live="polite"></div>`;
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
-    row.querySelector(".med-quantity").value = med.quantity || "";
+    row.querySelector(".med-quantity").value = med.quantity ?? "";
     row.querySelector(".med-base").value = med.base ?? "";
     row.querySelector(".med-days").value = med.days ?? "";
     row.querySelector(".med-kind").value = med.kind || "adbl";
   }
   return row;
+}
+
+function autoBase(row) {
+  const unitPrice = parseFloat(row.dataset.unitPrice);
+  const qty = parseFloat(row.querySelector(".med-quantity").value);
+  if (!Number.isFinite(unitPrice) || !Number.isFinite(qty) || qty <= 0) return;
+  if (row.dataset.baseOverride === "1") return;
+  row.querySelector(".med-base").value = (unitPrice * qty).toFixed(2);
+}
+
+function pickDrug(row, d) {
+  const input = row.querySelector(".med-name");
+  input.value = d.name;
+  row.dataset.din = d.din;
+  row.dataset.source = d.label;
+  row.dataset.unit = d.unit || "";
+  row.dataset.unitPrice = String(d.unitPrice);
+  row.dataset.listPrice = String(d.price);
+  row.dataset.lca = d.lca == null ? "" : String(d.lca);
+  row.dataset.baseOverride = "";
+  row.querySelector(".med-kind").value = d.s === "A" ? "adbl" : "non-adbl";
+  const priceBits = [`${money(d.unitPrice)} per ${d.unit || "unit"}`];
+  if (d.lca != null && d.lca !== d.price) priceBits.push(`list price ${money(d.price)}`);
+  if (d.lca != null && d.lca === d.price) priceBits.push("LCA price");
+  row.querySelector(".med-source").textContent =
+    `${d.label} · DIN ${d.din} · ${priceBits.join(" · ")}${d.mfr ? " · " + d.mfr : ""}${d.gen ? " · " + d.gen : ""}`;
+  hideSuggest(row);
+  autoBase(row);
+  render();
+}
+
+function hideSuggest(row) {
+  const box = row.querySelector(".med-suggest");
+  box.hidden = true;
+  box.innerHTML = "";
+  row.dataset.suggestActive = "";
+}
+
+function showSuggest(row, matches, loading) {
+  const box = row.querySelector(".med-suggest");
+  box.innerHTML = "";
+  if (loading) {
+    box.innerHTML = `<div class="loading">Loading drug lists…</div>`;
+  } else if (matches.length === 0) {
+    box.innerHTML = `<div class="loading">No match in the ADBL or ABCDPL — you can still type the drug and base price in by hand.</div>`;
+  } else {
+    matches.forEach((d, i) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.dataset.index = String(i);
+      const priceBits = `${money(d.unitPrice)} per ${d.unit || "unit"}`;
+      const lcaBits = d.lca != null && d.lca !== d.price ? ` (list ${money(d.price)})` : "";
+      b.innerHTML = `<strong>${escapeHtml(d.name)}</strong><br>` +
+        `<span class="src">${d.label} · DIN ${escapeHtml(d.din)} · ${priceBits}${lcaBits}${d.mfr ? " · " + escapeHtml(d.mfr) : ""}${d.gen ? " · " + escapeHtml(d.gen) : ""}</span>`;
+      b.addEventListener("mousedown", (e) => {
+        e.preventDefault();
+        pickDrug(row, d);
+      });
+      box.appendChild(b);
+    });
+  }
+  box.hidden = false;
+}
+
+async function updateSuggest(row) {
+  const input = row.querySelector(".med-name");
+  const q = input.value.trim();
+  if (q.length < 2) {
+    hideSuggest(row);
+    return;
+  }
+  showSuggest(row, [], true);
+  try {
+    const drugs = await loadDrugs();
+    if (input.value.trim() !== q) return; // user kept typing
+    showSuggest(row, searchDrugs(q, drugs));
+  } catch {
+    showSuggest(row, [], false);
+  }
 }
 
 function render() {
@@ -179,7 +327,7 @@ function renderPrint(valid, s, t) {
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(m.name)}</td>
-      <td>${escapeHtml(m.quantity || "—")}</td>
+      <td>${m.quantity > 0 ? escapeHtml(String(m.quantity) + (m.unit ? " " + m.unit : "")) : "—"}</td>
       <td class="num">${m.days}</td>
       <td class="num">${money(m.base)}</td>
       <td class="num">${money(r.upcharge1)}</td>
@@ -190,8 +338,13 @@ function renderPrint(valid, s, t) {
       <td class="num">${money(r.perDay)}</td>`;
     body.appendChild(tr);
     const p = document.createElement("p");
+    const baseBits = m.unitPrice != null && m.quantity > 0
+      ? `Base price ${money(m.base)} = ${m.quantity} × ${money(m.unitPrice)} per ${m.unit || "unit"}` +
+        (m.lca != null && m.lca !== m.listPrice ? ` (LCA price; list price ${money(m.listPrice)})` : "") +
+        (m.source ? ` (${m.source}${m.din ? ", DIN " + m.din : ""}). ` : ". ")
+      : "";
     p.textContent =
-      `${m.name}: ${money(m.base)} base × ${u1Rate}% upcharge 1 = ${money(r.upcharge1)}, ` +
+      `${m.name}: ${baseBits}${money(m.base)} base × ${u1Rate}% upcharge 1 = ${money(r.upcharge1)}, ` +
       `so drug cost is ${money(m.base)} + ${money(r.upcharge1)} = ${money(r.drugCost)}; ` +
       `upcharge 2 is ${s.u2Rate}% × ${money(r.drugCost)} = ${money(r.upcharge2)}${r.capped ? " (capped at " + money(s.u2Cap) + ")" : ""}; ` +
       `dispensing fee is ${money(r.fee)} (${m.days} days ${m.days >= s.feeThreshold ? "≥" : "<"} ${s.feeThreshold}); ` +
@@ -223,17 +376,59 @@ function escapeHtml(s) {
 function toCSV() {
   const s = readSettings();
   const meds = readMeds().filter((m) => m.base > 0 && m.days > 0);
-  const lines = [["Drug", "Quantity", "Days supply", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
+  const lines = [["Drug", "DIN", "Source", "Quantity", "Unit", "Days supply", "Unit price", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
   for (const m of meds) {
     const r = calcRow(m.base, m.days, m.kind, s);
-    const row = [m.name, m.quantity, m.days, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
-      .map((v) => (typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : Number(v).toFixed(2)));
+    const row = [m.name, m.din, m.source, m.quantity, m.unit, m.days, m.unitPrice, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
+      .map((v) => (typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : (v == null ? "" : Number(v).toFixed(2))));
     lines.push(row.join(","));
   }
   return lines.join("\n");
 }
 
-document.getElementById("med-list").addEventListener("input", render);
+document.getElementById("med-list").addEventListener("input", (e) => {
+  const row = e.target.closest(".med-row");
+  if (!row) return;
+  if (e.target.classList.contains("med-quantity")) autoBase(row);
+  if (e.target.classList.contains("med-base")) row.dataset.baseOverride = "1";
+  if (e.target.classList.contains("med-name")) updateSuggest(row);
+  render();
+});
+document.getElementById("med-list").addEventListener("focusin", (e) => {
+  if (e.target.classList.contains("med-name")) {
+    loadDrugs().catch(() => {});
+    if (e.target.value.trim().length >= 2) updateSuggest(e.target.closest(".med-row"));
+  }
+});
+document.getElementById("med-list").addEventListener("focusout", (e) => {
+  const row = e.target.closest(".med-row");
+  if (row && e.target.classList.contains("med-name")) {
+    setTimeout(() => hideSuggest(row), 150);
+  }
+});
+document.getElementById("med-list").addEventListener("keydown", (e) => {
+  if (!e.target.classList.contains("med-name")) return;
+  const row = e.target.closest(".med-row");
+  const box = row.querySelector(".med-suggest");
+  const buttons = [...box.querySelectorAll("button")];
+  if (e.key === "Escape") {
+    hideSuggest(row);
+    return;
+  }
+  if (buttons.length === 0) return;
+  let active = parseInt(row.dataset.suggestActive || "-1", 10);
+  if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+    e.preventDefault();
+    active = e.key === "ArrowDown"
+      ? (active + 1) % buttons.length
+      : (active - 1 + buttons.length) % buttons.length;
+    row.dataset.suggestActive = String(active);
+    buttons.forEach((b, i) => b.classList.toggle("active", i === active));
+  } else if (e.key === "Enter" && active >= 0 && buttons[active]) {
+    e.preventDefault();
+    buttons[active].dispatchEvent(new MouseEvent("mousedown", { bubbles: true, cancelable: true }));
+  }
+});
 document.getElementById("med-list").addEventListener("change", render);
 document.getElementById("med-list").addEventListener("click", (e) => {
   if (e.target.classList.contains("remove-med")) {
