@@ -489,7 +489,6 @@ document.getElementById("copy-summary").addEventListener("click", async () => {
   }
 });
 
-// Start with two blank rows.
-document.getElementById("med-list").appendChild(medRowTemplate());
+// Start with one blank row; the user adds more with "Add a medication".
 document.getElementById("med-list").appendChild(medRowTemplate());
 render();
