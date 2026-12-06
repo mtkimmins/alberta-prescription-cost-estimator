@@ -323,7 +323,7 @@ function updateSummaryDuration(valid, tPerDay) {
   const select = document.getElementById("summary-duration");
   const previous = select.value;
   const entered = [...new Set(valid.map((m) => m.days).filter((d) => d > 0))];
-  const days = [...new Set([...entered, 7, 30, 90, 180, 365])].sort((a, b) => a - b);
+  const days = [...new Set([...entered, 7, 30, 90])].sort((a, b) => a - b);
   select.innerHTML = "";
   for (const d of days) {
     const opt = document.createElement("option");
