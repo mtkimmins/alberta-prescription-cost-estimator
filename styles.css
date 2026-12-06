@@ -119,7 +119,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .med-source:empty { display: none; }
 .med-row:last-child { border-bottom: 0; }
 .row-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-button {
+button, a.button {
   font: inherit;
   padding: 9px 16px;
   border-radius: 8px;
@@ -128,7 +128,8 @@ button {
   color: #fff;
   cursor: pointer;
 }
-button.secondary { background: #fff; color: var(--accent); }
+a.button { display: inline-block; text-decoration: none; }
+button.secondary, a.button.secondary { background: #fff; color: var(--accent); }
 button.danger { background: #fff; color: var(--danger); border-color: var(--danger); }
 button:hover { filter: brightness(0.96); }
 .table-wrap { overflow-x: auto; }
@@ -148,6 +149,9 @@ tfoot td { font-weight: 700; border-bottom: 0; }
 .summary div span { display: block; font-size: 0.85rem; color: var(--muted); }
 .summary div strong { font-size: 1.15rem; }
 .formula li { margin-bottom: 6px; }
+.rates-details { margin-top: 10px; }
+.rates-details summary { cursor: pointer; font-weight: 600; padding: 6px 0; }
+.rates-details .settings-grid { margin-top: 10px; }
 footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 32px; }
 @media (max-width: 640px) {
   .med-row { grid-template-columns: 1fr 1fr; }
