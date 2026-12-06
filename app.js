@@ -18,9 +18,9 @@ const DEFAULTS = {
 };
 
 const EXAMPLES = [
-  { name: "Example — atorvastatin 20 mg", base: 24.50, days: 30, kind: "adbl" },
-  { name: "Example — sitagliptin 100 mg", base: 86.00, days: 90, kind: "adbl" },
-  { name: "Example — non-ADBL drug", base: 12.10, days: 30, kind: "non-adbl" },
+  { name: "Example — atorvastatin 20 mg", quantity: "30 tablets", base: 24.50, days: 30, kind: "adbl" },
+  { name: "Example — sitagliptin 100 mg", quantity: "90 tablets", base: 86.00, days: 90, kind: "adbl" },
+  { name: "Example — non-ADBL drug", quantity: "30 tablets", base: 12.10, days: 30, kind: "non-adbl" },
 ];
 
 function calcRow(base, days, kind, s) {
@@ -62,6 +62,7 @@ function readSettings() {
 function readMeds() {
   return [...document.querySelectorAll(".med-row")].map((row) => ({
     name: row.querySelector(".med-name").value.trim() || "Unnamed drug",
+    quantity: row.querySelector(".med-quantity").value.trim(),
     base: parseFloat(row.querySelector(".med-base").value) || 0,
     days: Math.max(0, Math.round(parseFloat(row.querySelector(".med-days").value) || 0)),
     kind: row.querySelector(".med-kind").value,
@@ -74,6 +75,9 @@ function medRowTemplate(med) {
   row.innerHTML = `
     <label>Drug name
       <input class="med-name" type="text" placeholder="e.g. atorvastatin 20 mg" value="">
+    </label>
+    <label>Quantity
+      <input class="med-quantity" type="text" placeholder="e.g. 90 tablets" value="">
     </label>
     <label>Base price ($)
       <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
@@ -90,6 +94,7 @@ function medRowTemplate(med) {
     <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>`;
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
+    row.querySelector(".med-quantity").value = med.quantity || "";
     row.querySelector(".med-base").value = med.base ?? "";
     row.querySelector(".med-days").value = med.days ?? "";
     row.querySelector(".med-kind").value = med.kind || "adbl";
@@ -147,6 +152,68 @@ function render() {
     document.getElementById("sum-upcharges").textContent = money(tU1 + tU2);
     document.getElementById("sum-per-day").textContent = money(tPerDay) + " / day";
   }
+  renderPrint(valid, s, { tBase, tU1, tDrug, tU2, tFee, tTotal, tPerDay });
+}
+
+function renderPrint(valid, s, t) {
+  const date = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
+  document.getElementById("print-meta").textContent =
+    `Printed ${date} · Alberta Pharmacy Funding Framework, effective October 1, 2026 (in effect to March 31, 2029) · Rough estimate — not a quote or billing advice.`;
+  document.getElementById("print-rates").textContent =
+    `Rates used: dispensing fee ${money(s.feeShort)} for a days supply under ${s.feeThreshold} days, ${money(s.feeLong)} for ${s.feeThreshold} days or more; ` +
+    `upcharge 1 ${s.u1Adbl}% (ADBL-listed) / ${s.u1NonAdbl}% (non-ADBL); upcharge 2 ${s.u2Rate}% of drug cost, capped at ${money(s.u2Cap)} per fill.`;
+
+  const body = document.getElementById("print-body");
+  const foot = document.getElementById("print-foot");
+  const workings = document.getElementById("print-workings");
+  body.innerHTML = "";
+  foot.innerHTML = "";
+  workings.innerHTML = "";
+  if (valid.length === 0) {
+    document.getElementById("print-totals").textContent = "No medications entered.";
+    return;
+  }
+  for (const m of valid) {
+    const r = calcRow(m.base, m.days, m.kind, s);
+    const u1Rate = m.kind === "non-adbl" ? s.u1NonAdbl : s.u1Adbl;
+    const tr = document.createElement("tr");
+    tr.innerHTML = `
+      <td>${escapeHtml(m.name)}</td>
+      <td>${escapeHtml(m.quantity || "—")}</td>
+      <td class="num">${m.days}</td>
+      <td class="num">${money(m.base)}</td>
+      <td class="num">${money(r.upcharge1)}</td>
+      <td class="num">${money(r.drugCost)}</td>
+      <td class="num">${money(r.upcharge2)}${r.capped ? " *" : ""}</td>
+      <td class="num">${money(r.fee)}</td>
+      <td class="num"><strong>${money(r.total)}</strong></td>
+      <td class="num">${money(r.perDay)}</td>`;
+    body.appendChild(tr);
+    const p = document.createElement("p");
+    p.textContent =
+      `${m.name}: ${money(m.base)} base × ${u1Rate}% upcharge 1 = ${money(r.upcharge1)}, ` +
+      `so drug cost is ${money(m.base)} + ${money(r.upcharge1)} = ${money(r.drugCost)}; ` +
+      `upcharge 2 is ${s.u2Rate}% × ${money(r.drugCost)} = ${money(r.upcharge2)}${r.capped ? " (capped at " + money(s.u2Cap) + ")" : ""}; ` +
+      `dispensing fee is ${money(r.fee)} (${m.days} days ${m.days >= s.feeThreshold ? "≥" : "<"} ${s.feeThreshold}); ` +
+      `total per fill is ${money(r.drugCost)} + ${money(r.upcharge2)} + ${money(r.fee)} = ${money(r.total)}, ` +
+      `or ${money(r.perDay)} per day (${money(r.total)} ÷ ${m.days} days).`;
+    workings.appendChild(p);
+  }
+  const tr = document.createElement("tr");
+  tr.innerHTML = `
+    <td colspan="3"><strong>Grand total</strong></td>
+    <td class="num"><strong>${money(t.tBase)}</strong></td>
+    <td class="num"><strong>${money(t.tU1)}</strong></td>
+    <td class="num"><strong>${money(t.tDrug)}</strong></td>
+    <td class="num"><strong>${money(t.tU2)}</strong></td>
+    <td class="num"><strong>${money(t.tFee)}</strong></td>
+    <td class="num"><strong>${money(t.tTotal)}</strong></td>
+    <td class="num"><strong>${money(t.tPerDay)}</strong></td>`;
+  foot.appendChild(tr);
+  document.getElementById("print-totals").textContent =
+    `Grand total for ${valid.length} medication(s): ${money(t.tTotal)} ` +
+    `(base prices ${money(t.tBase)} + upcharges ${money(t.tU1 + t.tU2)} + dispensing fees ${money(t.tFee)}). ` +
+    `Daily cost of this regimen: ${money(t.tPerDay)} per day.`;
 }
 
 function escapeHtml(s) {
@@ -156,10 +223,10 @@ function escapeHtml(s) {
 function toCSV() {
   const s = readSettings();
   const meds = readMeds().filter((m) => m.base > 0 && m.days > 0);
-  const lines = [["Drug", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day", "Days supply"].join(",")];
+  const lines = [["Drug", "Quantity", "Days supply", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
   for (const m of meds) {
     const r = calcRow(m.base, m.days, m.kind, s);
-    const row = [m.name, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay, m.days]
+    const row = [m.name, m.quantity, m.days, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
       .map((v) => (typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : Number(v).toFixed(2)));
     lines.push(row.join(","));
   }
@@ -209,6 +276,11 @@ document.getElementById("download-csv").addEventListener("click", () => {
   a.click();
   URL.revokeObjectURL(a.href);
 });
+document.getElementById("print-summary").addEventListener("click", () => {
+  render();
+  window.print();
+});
+window.addEventListener("beforeprint", render);
 document.getElementById("copy-summary").addEventListener("click", async () => {
   const note = document.getElementById("copy-note");
   try {
