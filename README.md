@@ -13,10 +13,15 @@ list of drugs in Alberta, per fill:
 - **Dispensing fee** — $12.35 when days supply is under 84 days, $13.50 when
   it is 84 days or more.
 
-Enter a drug name, base price, and days supply for each medication. The app
-shows the full breakdown per drug, totals across the list, cost per day, and
-lets you download the results as CSV. All rates are editable in the app, with
-a reset to the Alberta defaults.
+Enter a drug name, base price, days supply, and optional quantity (e.g.
+"90 tablets") for each medication. The app shows the full breakdown per drug,
+totals across the list, cost per day, and lets you download the results as
+CSV. The Print summary button prints a clean page with the full table —
+medication, quantity, days supply, base price, upcharge 1, drug cost,
+upcharge 2, dispensing fee, total per fill and $/day — plus a grand total,
+a worked line of arithmetic for every drug, the rates used, and where each
+value came from. All rates are editable in the app, with a reset to the
+Alberta defaults.
 
 ## Rates used
 
