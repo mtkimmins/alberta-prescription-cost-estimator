@@ -158,16 +158,26 @@ footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 32px; }
   .med-row label:nth-child(1) { grid-column: 1 / -1; }
   h1 { font-size: 1.4rem; }
 }
-@page { size: landscape; margin: 12mm; }
+@page { size: letter portrait; margin: 20mm; }
 @media print {
-  body { background: #fff; font-size: 11pt; }
+  body { background: #fff; font-size: 12pt; }
   .page-header, main > section:not(#print-area), footer { display: none !important; }
   #print-area { display: block !important; border: 0; padding: 0; margin: 0; }
-  #print-area h2 { font-size: 15pt; margin-bottom: 4px; }
-  #print-area h3 { font-size: 12pt; }
-  #print-area table { font-size: 10pt; }
-  #print-area th, #print-area td { white-space: normal; padding: 5px 4px; }
-  #print-area .table-wrap { overflow: visible; }
-  #print-area ul, #print-area ol, #print-area p { font-size: 10pt; }
+  #print-area h2 { font-size: 16pt; font-weight: 400; margin: 0 0 18px; }
+  #print-area p { font-size: 12pt; margin: 0 0 14px; }
+  #print-area table { width: 100%; border-collapse: collapse; font-size: 12pt; margin: 18px 0 10px; }
+  #print-area th, #print-area td { border: 1px solid #000; white-space: normal; padding: 6px 8px; text-align: left; vertical-align: top; }
+  #print-area th:nth-child(1) { width: 34%; }
+  #print-area th:nth-child(2) { width: 28%; }
+  #print-area th:nth-child(3) { width: 38%; }
+  #print-area th.num, #print-area td.num { text-align: right; }
+  #print-area tfoot td { font-weight: 400; }
+  #print-area .print-total-label { text-align: center; }
+  #print-area .print-note { font-size: 10pt; font-style: italic; margin-bottom: 8px; }
+  #print-area .print-sign { margin: 0 0 6px; }
+  #print-area .print-sign:first-of-type { margin-top: 72px; }
+  .blank-line { display: inline-block; border-bottom: 1px solid #000; height: 1em; vertical-align: bottom; }
+  .blank-line.name-line { width: 320px; }
+  .blank-line.dob-line { width: 200px; }
   a { color: #000; text-decoration: none; }
 }
