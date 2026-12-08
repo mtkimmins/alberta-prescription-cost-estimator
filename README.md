@@ -20,12 +20,15 @@ and you can still type a base price in by hand. The app shows the full
 breakdown per drug, totals across the list, cost per day, and lets you
 download the results as CSV. The summary also shows the regimen cost over a
 duration you pick — the options come from the days supplies you entered,
-plus a week, a month, and 3 months. The Print summary button prints a clean page with the full table —
-medication, quantity, days supply, base price, upcharge 1, drug cost,
-upcharge 2, dispensing fee, total per fill and $/day — plus a grand total,
-a worked line of arithmetic for every drug, the rates used, and where each
-value came from. All rates are editable in the app, with a reset to the
-Alberta defaults.
+plus a week, a month, and 3 months. The Print summary button prints a
+patient handout in the style of the template: medication name, the quantity
+for a 30-day supply, and the 30-day cost per drug, with a total — every
+medication is estimated as a 30-day supply, whatever days supply was
+entered on screen. The handout has blank Patient Name and DOB lines and is
+signed "Mike Kimmins, Pharmacist Student (2027)". All rates are editable in
+the app, with a reset to the Alberta defaults. A SIG-to-quantity translator
+is planned: it will work the 30-day quantity out from the dose instructions
+(SIG) and replace the quantity column on the printout.
 
 ## How to use the app
 
@@ -40,9 +43,11 @@ Alberta defaults.
    breakdown per drug, and the summary shows the grand total, the dispensing
    fees and upcharges within it, and the regimen cost over a duration you
    pick.
-5. **Download CSV**, **Copy summary**, or **Print summary** for a clean page
-   with the full table, a grand total, a worked line of arithmetic for every
-   drug, the rates used, and where each value came from.
+5. **Download CSV**, **Copy summary**, or **Print summary** for a patient
+   handout — medication, 30-day quantity and 30-day cost per drug, plus a
+   total. The printout always estimates a 30-day supply: the quantity and
+   base price are scaled to 30 days in proportion to the days supply
+   entered (a 90-tablet / 90-day entry prints as 30 tablets).
 
 ### How it is calculated
 
