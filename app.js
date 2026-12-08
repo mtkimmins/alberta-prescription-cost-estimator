@@ -305,7 +305,7 @@ function render() {
     document.getElementById("sum-upcharges").textContent = money(tU1 + tU2);
   }
   updateSummaryDuration(valid, tPerDay);
-  renderPrint(valid, s, { tBase, tU1, tDrug, tU2, tFee, tTotal, tPerDay });
+  renderPrint(valid, s);
 }
 
 function formatDuration(days) {
@@ -342,72 +342,72 @@ function updateSummaryDuration(valid, tPerDay) {
   document.getElementById("sum-period-total").textContent = money(tPerDay * chosen);
 }
 
-function renderPrint(valid, s, t) {
-  const date = new Date().toLocaleDateString("en-CA", { year: "numeric", month: "long", day: "numeric" });
-  document.getElementById("print-meta").textContent =
-    `Printed ${date} · Alberta Pharmacy Funding Framework, effective October 1, 2026 (in effect to March 31, 2029) · Rough estimate — not a quote or billing advice.`;
-  document.getElementById("print-rates").textContent =
-    `Rates used: dispensing fee ${money(s.feeShort)} for a days supply under ${s.feeThreshold} days, ${money(s.feeLong)} for ${s.feeThreshold} days or more; ` +
-    `upcharge 1 ${s.u1Adbl}% (ADBL-listed) / ${s.u1NonAdbl}% (non-ADBL); upcharge 2 ${s.u2Rate}% of drug cost, capped at ${money(s.u2Cap)} per fill.`;
+// The printout mimics the patient handout template: medication name, the
+// quantity for a 30-day supply, and the 30-day cost per drug, with a total.
+// Every medication is estimated as a 30-day supply, whatever days supply
+// was entered on screen.
+const PRINT_DAYS = 30;
+
+// Round a scaled quantity to 2 decimals and trim trailing zeros.
+function formatQty30(qty) {
+  const n = Math.round(qty * 100) / 100;
+  return String(n);
+}
+
+// Human-readable unit of issue for the printout ("30 tablets", "60 mL").
+// Only the common ADBL/ABCDPL unit codes are mapped; anything else prints
+// as a bare number. A SIG-to-quantity translator will replace this column
+// later, working the 30-day quantity out from the dose instructions.
+function formatQuantity(qty, unit) {
+  const words = { TAB: "tablet", CAP: "capsule", VIAL: "vial", SYR: "syringe", NDL: "needle", PTH: "patch", SUP: "suppository" };
+  const noPlural = { ML: "mL", G: "g", MG: "mg", L: "L" };
+  const q = formatQty30(qty);
+  if (unit in noPlural) return `${q} ${noPlural[unit]}`;
+  if (unit in words) {
+    const w = words[unit];
+    return `${q} ${qty === 1 ? w : w + "s"}`;
+  }
+  return q;
+}
+
+function renderPrint(valid, s) {
+  const now = new Date();
+  const months = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+  document.getElementById("print-date").textContent =
+    `Date: ${now.getDate()} ${months[now.getMonth()]}, ${now.getFullYear()}`;
+
+  // The dispensing fee for a 30-day supply, from the current rate settings.
+  const fee30 = PRINT_DAYS >= s.feeThreshold ? s.feeLong : s.feeShort;
+  document.getElementById("print-method").textContent =
+    `**Cost estimated by the base prices of medication units as described in the Alberta Blue Cross Drug Benefit List and Alberta Blue Cross Drug Price List as applicable. ` +
+    `Cost consists of the corresponding quantity of said base price, ${s.u1Adbl}% upcharge #1, ${s.u2Rate}% upcharge #2, and a dispensing fee of ${money(fee30)} for each individual medication.`;
 
   const body = document.getElementById("print-body");
   const foot = document.getElementById("print-foot");
-  const workings = document.getElementById("print-workings");
   body.innerHTML = "";
   foot.innerHTML = "";
-  workings.innerHTML = "";
-  if (valid.length === 0) {
-    document.getElementById("print-totals").textContent = "No medications entered.";
-    return;
-  }
+  let total30 = 0;
   for (const m of valid) {
-    const r = calcRow(m.base, m.days, m.kind, s);
-    const u1Rate = m.kind === "non-adbl" ? s.u1NonAdbl : s.u1Adbl;
+    // Scale the fill to a 30-day supply: quantity and base price shrink or
+    // grow in proportion to the days supply entered.
+    const qty30 = m.quantity > 0 ? (m.quantity * PRINT_DAYS) / m.days : 0;
+    const base30 = m.unitPrice != null && m.quantity > 0
+      ? m.unitPrice * qty30
+      : (m.base * PRINT_DAYS) / m.days;
+    const r = calcRow(base30, PRINT_DAYS, m.kind, s);
+    total30 += r.total;
     const tr = document.createElement("tr");
     tr.innerHTML = `
       <td>${escapeHtml(m.name)}</td>
-      <td>${m.quantity > 0 ? escapeHtml(String(m.quantity) + (m.unit ? " " + m.unit : "")) : "—"}</td>
-      <td class="num">${m.days}</td>
-      <td class="num">${money(m.base)}</td>
-      <td class="num">${money(r.upcharge1)}</td>
-      <td class="num">${money(r.drugCost)}</td>
-      <td class="num">${money(r.upcharge2)}${r.capped ? " *" : ""}</td>
-      <td class="num">${money(r.fee)}</td>
-      <td class="num"><strong>${money(r.total)}</strong></td>
-      <td class="num">${money(r.perDay)}</td>`;
+      <td>${m.quantity > 0 ? escapeHtml(formatQuantity(qty30, m.unit)) : "—"}</td>
+      <td class="num">${r.total.toFixed(2)}</td>`;
     body.appendChild(tr);
-    const p = document.createElement("p");
-    const baseBits = m.unitPrice != null && m.quantity > 0
-      ? `Base price ${money(m.base)} = ${m.quantity} × ${money(m.unitPrice)} per ${m.unit || "unit"}` +
-        (m.lca != null && m.lca !== m.listPrice ? ` (list price; MAC price ${money(m.lca)})` : "") +
-        (m.source ? ` (${m.source}${m.din ? ", DIN " + m.din : ""}). ` : ". ")
-      : "";
-    p.textContent =
-      `${m.name}: ${baseBits}${money(m.base)} base × ${u1Rate}% upcharge 1 = ${money(r.upcharge1)}, ` +
-      `so drug cost is ${money(m.base)} + ${money(r.upcharge1)} = ${money(r.drugCost)}; ` +
-      `upcharge 2 is ${s.u2Rate}% × ${money(r.drugCost)} = ${money(r.upcharge2)}${r.capped ? " (capped at " + money(s.u2Cap) + ")" : ""}; ` +
-      `dispensing fee is ${money(r.fee)} (${m.days} days ${m.days >= s.feeThreshold ? "≥" : "<"} ${s.feeThreshold}); ` +
-      `total per fill is ${money(r.drugCost)} + ${money(r.upcharge2)} + ${money(r.fee)} = ${money(r.total)}, ` +
-      `or ${money(r.perDay)} per day (${money(r.total)} ÷ ${m.days} days).`;
-    workings.appendChild(p);
   }
   const tr = document.createElement("tr");
   tr.innerHTML = `
-    <td colspan="3"><strong>Grand total</strong></td>
-    <td class="num"><strong>${money(t.tBase)}</strong></td>
-    <td class="num"><strong>${money(t.tU1)}</strong></td>
-    <td class="num"><strong>${money(t.tDrug)}</strong></td>
-    <td class="num"><strong>${money(t.tU2)}</strong></td>
-    <td class="num"><strong>${money(t.tFee)}</strong></td>
-    <td class="num"><strong>${money(t.tTotal)}</strong></td>
-    <td class="num"><strong>${money(t.tPerDay)}</strong></td>`;
+    <td colspan="2" class="print-total-label">TOTAL</td>
+    <td class="num">${total30.toFixed(2)}</td>`;
   foot.appendChild(tr);
-  const duration = Number(document.getElementById("summary-duration").value || 30);
-  document.getElementById("print-totals").textContent =
-    `Grand total for ${valid.length} medication(s): ${money(t.tTotal)} ` +
-    `(base prices ${money(t.tBase)} + upcharges ${money(t.tU1 + t.tU2)} + dispensing fees ${money(t.tFee)}). ` +
-    `Daily cost of this regimen: ${money(t.tPerDay)} per day; ` +
-    `cost over ${formatDuration(duration)}: ${money(t.tPerDay * duration)} (daily cost × ${duration} days, assuming steady refills).`;
 }
 
 function escapeHtml(s) {
