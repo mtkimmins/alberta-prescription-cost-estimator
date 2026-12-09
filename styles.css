@@ -174,10 +174,11 @@ footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 32px; }
   #print-area tfoot td { font-weight: 400; }
   #print-area .print-total-label { text-align: center; }
   #print-area .print-note { font-size: 10pt; font-style: italic; margin-bottom: 8px; }
-  #print-area .print-sign { margin: 0 0 6px; }
-  #print-area .print-sign:first-of-type { margin-top: 72px; }
+  #print-area .print-sign-head { font-weight: 600; margin: 48px 0 10px; }
+  #print-area .print-sign-line { margin: 0 0 10px; }
   .blank-line { display: inline-block; border-bottom: 1px solid #000; height: 1em; vertical-align: bottom; }
   .blank-line.name-line { width: 320px; }
   .blank-line.dob-line { width: 200px; }
+  .blank-line.license-line { width: 200px; }
   a { color: #000; text-decoration: none; }
 }
