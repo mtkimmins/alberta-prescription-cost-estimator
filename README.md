@@ -24,8 +24,9 @@ plus a week, a month, and 3 months. The Print summary button prints a
 patient handout in the style of the template: medication name, the quantity
 for a 30-day supply, and the 30-day cost per drug, with a total — every
 medication is estimated as a 30-day supply, whatever days supply was
-entered on screen. The handout has blank Patient Name and DOB lines and is
-signed "Mike Kimmins, Pharmacist Student (2027)". All rates are editable in
+entered on screen. The handout has blank Patient Name and DOB lines, and a
+"Pharmacy information" section at the bottom with blank lines for a name
+and a license number. All rates are editable in
 the app, with a reset to the Alberta defaults. A SIG-to-quantity translator
 is planned: it will work the 30-day quantity out from the dose instructions
 (SIG) and replace the quantity column on the printout.
