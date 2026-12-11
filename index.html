@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Alberta Community Pharmacy Cost Calculator</title>
-<meta name="description" content="Rough community pharmacy cost for a list of drugs in Alberta: base price + allowable upcharge 1 + allowable upcharge 2 + dispensing fee, by days supply.">
+<meta name="description" content="Rough community pharmacy cost for a list of drugs in Alberta: base price + allowable upcharge 1 + allowable upcharge 2 + dispensing fee, for a 30-day supply from the SIG.">
 <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -21,8 +21,9 @@
   <section class="card" aria-labelledby="meds-heading">
     <h2 id="meds-heading">Your medications</h2>
     <p class="explain">Type a drug name to search the Alberta lists, pick a product, then enter
-      the quantity (units) and days supply. The base price fills in
-      automatically — or type it in by hand.</p>
+      the SIG (e.g. qd, BID, q6h) — or a plain quantity per month, like 30.
+      The quantity for a 30-day month and the base price fill in
+      automatically; the base price can also be typed in by hand.</p>
     <p class="explain" id="drug-lists-note">Drug lists: ADBL and Alberta Blue Cross Drug Price List. Prices are per
       unit (list price). The lists load when you start typing.</p>
     <div id="med-list"></div>
