@@ -207,7 +207,11 @@ function readMeds() {
     sig,
     sigLabel: parsed ? parsed.label : "",
     quantity: parsed ? parsed.quantity : 0,
-    base: parseFloat(row.querySelector(".med-base").value) || 0,
+    // A drug picked from the Blue Cross lists shows its base price as
+    // uneditable text; a hand-typed drug keeps the editable input.
+    base: row.dataset.fromDatabase === "1"
+      ? parseFloat(row.dataset.baseValue) || 0
+      : parseFloat(row.querySelector(".med-base").value) || 0,
     days: SIG_DAYS,
     kind: row.querySelector(".med-kind").value,
     din: row.dataset.din || "",
@@ -250,8 +254,9 @@ function medRowTemplate(med) {
       <input class="med-sig" type="text" autocomplete="off" placeholder="e.g. qd, BID, q6h, or 30" value="">
       <span class="med-sig-note" aria-live="polite"></span>
     </label>
-    <label>Base price ($) — auto
+    <label>Base price ($)
       <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
+      <span class="med-base-display" hidden></span>
     </label>
     <label>Pricing list
       <select class="med-kind">
@@ -274,9 +279,49 @@ function autoBase(row) {
   const unitPrice = parseFloat(row.dataset.unitPrice);
   const parsed = parseSig(row.querySelector(".med-sig").value);
   const qty = parsed ? parsed.quantity : NaN;
+  if (row.dataset.fromDatabase === "1") {
+    // Database pick: base price is uneditable text, unit price × quantity.
+    // Until the SIG reads as a quantity, show a dash rather than a stale price.
+    if (Number.isFinite(unitPrice) && Number.isFinite(qty) && qty > 0) {
+      row.dataset.baseValue = (unitPrice * qty).toFixed(2);
+      row.querySelector(".med-base-display").textContent = money(unitPrice * qty);
+    } else {
+      row.dataset.baseValue = "";
+      row.querySelector(".med-base-display").textContent = "—";
+    }
+    return;
+  }
   if (!Number.isFinite(unitPrice) || !Number.isFinite(qty) || qty <= 0) return;
   if (row.dataset.baseOverride === "1") return;
   row.querySelector(".med-base").value = (unitPrice * qty).toFixed(2);
+}
+
+// A drug picked from the ADBL / ABCDPL: swap the base-price input for
+// plain text so the auto-calculated price can't be edited by accident.
+function lockBasePrice(row) {
+  row.dataset.fromDatabase = "1";
+  row.querySelector(".med-base").hidden = true;
+  row.querySelector(".med-base-display").hidden = false;
+}
+
+// Editing the drug name after a pick means it's a hand-typed drug again:
+// bring the editable base-price input back (keeping the current value)
+// and clear the database selection.
+function unlockBasePrice(row) {
+  const input = row.querySelector(".med-base");
+  input.value = row.dataset.baseValue || "";
+  input.hidden = false;
+  row.querySelector(".med-base-display").hidden = true;
+  row.dataset.fromDatabase = "";
+  row.dataset.baseValue = "";
+  row.dataset.selectedName = "";
+  row.dataset.din = "";
+  row.dataset.source = "";
+  row.dataset.unit = "";
+  row.dataset.unitPrice = "";
+  row.dataset.listPrice = "";
+  row.dataset.lca = "";
+  row.querySelector(".med-source").innerHTML = "";
 }
 
 function pickDrug(row, d) {
@@ -289,6 +334,8 @@ function pickDrug(row, d) {
   row.dataset.listPrice = String(d.price);
   row.dataset.lca = d.lca == null ? "" : String(d.lca);
   row.dataset.baseOverride = "";
+  row.dataset.selectedName = d.name;
+  lockBasePrice(row);
   row.querySelector(".med-kind").value = d.s === "A" ? "adbl" : "non-adbl";
   const priceBits = [`${money(d.unitPrice)} per ${d.unit || "unit"}`];
   if (d.lca != null && d.lca !== d.price) priceBits.push(`MAC ${money(d.lca)}`);
@@ -529,7 +576,12 @@ document.getElementById("med-list").addEventListener("input", (e) => {
   if (!row) return;
   if (e.target.classList.contains("med-sig")) autoBase(row);
   if (e.target.classList.contains("med-base")) row.dataset.baseOverride = "1";
-  if (e.target.classList.contains("med-name")) updateSuggest(row);
+  if (e.target.classList.contains("med-name")) {
+    if (row.dataset.fromDatabase === "1" && e.target.value !== row.dataset.selectedName) {
+      unlockBasePrice(row);
+    }
+    updateSuggest(row);
+  }
   render();
 });
 document.getElementById("med-list").addEventListener("focusin", (e) => {

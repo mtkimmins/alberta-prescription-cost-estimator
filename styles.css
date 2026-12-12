@@ -63,6 +63,17 @@ input, select {
   background: #fff;
 }
 input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+[hidden] { display: none !important; }
+/* Base price for a drug picked from the lists: plain text, not an input.
+   Padding matches the inputs so the row stays aligned. */
+.med-base-display {
+  display: block;
+  margin-top: 4px;
+  padding: 9px 2px;
+  font-size: 1rem;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
 .med-row {
   display: grid;
   grid-template-columns: 2fr 1.2fr 1fr 1.4fr auto;
