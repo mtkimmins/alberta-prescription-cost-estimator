@@ -20,8 +20,10 @@ per month with no letters (e.g. `30`); the app translates it to a quantity
 for a 30-day month, shows the translation under the input, and the base
 price is unit price × that quantity. An amount per dose can go in front of
 the frequency (`2 tabs BID`, `1/2 tablet daily`). A SIG the app cannot read
-shows a hint instead of guessing. You can still type a base price in by
-hand. The app shows the full breakdown per drug, totals across the list,
+shows a hint instead of guessing. For a drug picked from the lists, the
+base price shows as plain text and updates with the SIG — it is not an
+editable input. A drug typed in by hand keeps an editable base-price
+input. The app shows the full breakdown per drug, totals across the list,
 cost per day, and lets you download the results as CSV. The summary also
 shows the regimen cost over a duration you pick — a week, a month, or
 3 months. The Print summary button prints a patient handout in the style
@@ -39,8 +41,9 @@ with a reset to the Alberta defaults.
 2. Enter the **SIG** (e.g. `qd`, `BID`, `q6h`, `every 6 hours`) or a plain
    quantity per month (e.g. `30`). The translation and monthly quantity
    show under the input; the base price is unit price × monthly quantity.
-3. You can also type a drug name and base price in by hand — anything typed
-   by hand is left alone, even if you later change the SIG.
+3. You can also type a drug name and base price in by hand. Editing the
+   name of a drug you picked from the lists turns it back into a hand-typed
+   drug, with the editable base-price input restored.
 4. Add more medications with **+ Add medication**. The table shows the
    breakdown per drug, and the summary shows the grand total, the dispensing
    fees and upcharges within it, and the regimen cost over a duration you
