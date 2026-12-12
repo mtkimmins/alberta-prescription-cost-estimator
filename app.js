@@ -18,10 +18,87 @@ const DEFAULTS = {
 };
 
 const EXAMPLES = [
-  { name: "Example — atorvastatin 20 mg", quantity: 30, base: 24.50, days: 30, kind: "adbl" },
-  { name: "Example — sitagliptin 100 mg", quantity: 90, base: 86.00, days: 90, kind: "adbl" },
-  { name: "Example — non-ADBL drug", quantity: 30, base: 12.10, days: 30, kind: "non-adbl" },
+  { name: "Example — atorvastatin 20 mg", sig: "qd", base: 24.50, kind: "adbl" },
+  { name: "Example — sitagliptin 100 mg", sig: "qd", base: 28.67, kind: "adbl" },
+  { name: "Example — non-ADBL drug", sig: "BID", base: 12.10, kind: "non-adbl" },
 ];
+
+// A "month" for SIG purposes is 30 days, matching the printout.
+const SIG_DAYS = 30;
+
+// Translate a SIG into a quantity per month (30 days).
+// A plain number with no letters is taken as the quantity itself
+// ("30" = 30 units a month). Otherwise the frequency is read from the
+// SIG, with an optional amount per dose in front of it
+// ("2 tabs BID", "1/2 tablet daily", "take 1 capsule q6h").
+// Returns { quantity, label } or null when the SIG cannot be read —
+// the caller shows a hint rather than guessing.
+function parseSig(raw) {
+  const text = String(raw || "").trim().toLowerCase().replace(/[.,;]+$/g, "");
+  if (!text) return null;
+  if (!/[a-z]/.test(text)) {
+    const n = parseFloat(text);
+    return Number.isFinite(n) && n > 0
+      ? { quantity: n, label: "quantity as entered" }
+      : null;
+  }
+  // Normalise: drop filler words and unit words, keep amount + frequency.
+  let t = " " + text.replace(/\b(take|give|use|apply|inhale|po|by mouth|orally)\b/g, " ") + " ";
+  let amount = 1;
+  const amountMatch = t.match(/(\d+)\s*\/\s*(\d+)|\b(\d+(?:\.\d+)?)\s*(?:tabs?|tablets?|caps?|capsules?|puffs?|drops?|ml|units?|patches|sprays?)\b/);
+  if (amountMatch) {
+    amount = amountMatch[1]
+      ? parseInt(amountMatch[1], 10) / parseInt(amountMatch[2], 10)
+      : parseFloat(amountMatch[3]);
+    t = t.replace(amountMatch[0], " ");
+  } else {
+    const bare = t.match(/^\s*(\d+(?:\.\d+)?)\s+(?=[a-z])/);
+    if (bare) {
+      amount = parseFloat(bare[1]);
+      t = t.replace(bare[0], " ");
+    }
+  }
+  if (!(amount > 0)) return null;
+  t = t.replace(/\b(tabs?|tablets?|caps?|capsules?|puffs?|drops?|ml|units?|patches|sprays?)\b/g, " ");
+  t = t.replace(/\s+/g, " ").trim();
+
+  const everyHours = t.match(/^(?:q|every)\s*(\d+(?:\.\d+)?)\s*(?:h|hr|hrs|hour|hours)?$/);
+  let perDay = null;
+  let label = null;
+  if (everyHours) {
+    const hours = parseFloat(everyHours[1]);
+    if (!(hours > 0)) return null;
+    perDay = 24 / hours;
+    label = `every ${formatSigNumber(hours)} hours`;
+  } else if (/^(qd|daily|once daily|once a day|every day|qhs|at bedtime|nightly|every night|qam|every morning|in the morning|qpm|every evening|in the evening)$/.test(t)) {
+    perDay = 1;
+    label = /qhs|bedtime|night/.test(t) ? "at bedtime"
+      : /qam|morning/.test(t) ? "every morning"
+      : /qpm|evening/.test(t) ? "every evening"
+      : "daily";
+  } else if (/^(bid|twice daily|twice a day|2 times daily|two times daily)$/.test(t)) {
+    perDay = 2; label = "twice daily";
+  } else if (/^(tid|three times daily|3 times daily|thrice daily)$/.test(t)) {
+    perDay = 3; label = "three times daily";
+  } else if (/^(qid|four times daily|4 times daily)$/.test(t)) {
+    perDay = 4; label = "four times daily";
+  } else if (/^(qod|every other day|alternate days?|every second day)$/.test(t)) {
+    perDay = 0.5; label = "every other day";
+  } else if (/^(weekly|once weekly|once a week|qweekly|q7d)$/.test(t)) {
+    perDay = 1 / 7; label = "once weekly";
+  } else if (/^(twice weekly|twice a week|2 times weekly)$/.test(t)) {
+    perDay = 2 / 7; label = "twice weekly";
+  } else if (/^(monthly|once monthly|once a month|qmonthly)$/.test(t)) {
+    perDay = 1 / SIG_DAYS; label = "once monthly";
+  }
+  if (perDay == null) return null;
+  const quantity = Math.round(amount * perDay * SIG_DAYS * 100) / 100;
+  return { quantity, label: amount === 1 ? label : `${formatSigNumber(amount)} × ${label}` };
+}
+
+function formatSigNumber(n) {
+  return String(Math.round(n * 100) / 100);
+}
 
 // --- Drug lists (ADBL + ABCDPL), loaded lazily on first search ---
 // The JSON files list a UNIT price per unit of issue (tablet, capsule, mL…).
@@ -122,11 +199,16 @@ function readSettings() {
 }
 
 function readMeds() {
-  return [...document.querySelectorAll(".med-row")].map((row) => ({
+  return [...document.querySelectorAll(".med-row")].map((row) => {
+    const sig = row.querySelector(".med-sig").value.trim();
+    const parsed = parseSig(sig);
+    return {
     name: row.querySelector(".med-name").value.trim() || "Unnamed drug",
-    quantity: parseFloat(row.querySelector(".med-quantity").value) || 0,
+    sig,
+    sigLabel: parsed ? parsed.label : "",
+    quantity: parsed ? parsed.quantity : 0,
     base: parseFloat(row.querySelector(".med-base").value) || 0,
-    days: Math.max(0, Math.round(parseFloat(row.querySelector(".med-days").value) || 0)),
+    days: SIG_DAYS,
     kind: row.querySelector(".med-kind").value,
     din: row.dataset.din || "",
     source: row.dataset.source || "",
@@ -134,7 +216,26 @@ function readMeds() {
     unitPrice: parseFloat(row.dataset.unitPrice) || null,
     listPrice: parseFloat(row.dataset.listPrice) || null,
     lca: parseFloat(row.dataset.lca) || null,
-  }));
+    };
+  });
+}
+
+// Show the SIG translation (or a hint) under each SIG input.
+function updateSigNotes() {
+  document.querySelectorAll(".med-row").forEach((row) => {
+    const note = row.querySelector(".med-sig-note");
+    const sig = row.querySelector(".med-sig").value.trim();
+    const parsed = parseSig(sig);
+    if (!sig) {
+      note.textContent = "";
+    } else if (parsed) {
+      note.textContent = `${parsed.label} — ${formatSigNumber(parsed.quantity)} / month`;
+      note.classList.remove("sig-unknown");
+    } else {
+      note.textContent = "Couldn't read that SIG — try qd, BID, TID, QID, q6h, every 6 hours, or a plain quantity like 30.";
+      note.classList.add("sig-unknown");
+    }
+  });
 }
 
 function medRowTemplate(med) {
@@ -145,14 +246,12 @@ function medRowTemplate(med) {
       <input class="med-name" type="text" autocomplete="off" placeholder="e.g. atorvastatin" value="">
       <div class="med-suggest" hidden></div>
     </label>
-    <label>Quantity (units)
-      <input class="med-quantity" type="number" min="0" step="any" placeholder="e.g. 90" value="">
+    <label>SIG — or quantity / month
+      <input class="med-sig" type="text" autocomplete="off" placeholder="e.g. qd, BID, q6h, or 30" value="">
+      <span class="med-sig-note" aria-live="polite"></span>
     </label>
     <label>Base price ($) — auto
       <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
-    </label>
-    <label>Days supply
-      <input class="med-days" type="number" min="1" step="1" placeholder="30" value="">
     </label>
     <label>Pricing list
       <select class="med-kind">
@@ -164,9 +263,8 @@ function medRowTemplate(med) {
     <div class="med-source" aria-live="polite"></div>`;
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
-    row.querySelector(".med-quantity").value = med.quantity ?? "";
+    row.querySelector(".med-sig").value = med.sig ?? "";
     row.querySelector(".med-base").value = med.base ?? "";
-    row.querySelector(".med-days").value = med.days ?? "";
     row.querySelector(".med-kind").value = med.kind || "adbl";
   }
   return row;
@@ -174,7 +272,8 @@ function medRowTemplate(med) {
 
 function autoBase(row) {
   const unitPrice = parseFloat(row.dataset.unitPrice);
-  const qty = parseFloat(row.querySelector(".med-quantity").value);
+  const parsed = parseSig(row.querySelector(".med-sig").value);
+  const qty = parsed ? parsed.quantity : NaN;
   if (!Number.isFinite(unitPrice) || !Number.isFinite(qty) || qty <= 0) return;
   if (row.dataset.baseOverride === "1") return;
   row.querySelector(".med-base").value = (unitPrice * qty).toFixed(2);
@@ -260,13 +359,14 @@ function render() {
   document.getElementById("threshold-label").textContent = s.feeThreshold;
   document.getElementById("threshold-label-2").textContent = s.feeThreshold;
 
+  updateSigNotes();
   const meds = readMeds();
   const body = document.getElementById("results-body");
   const foot = document.getElementById("results-foot");
   body.innerHTML = "";
   foot.innerHTML = "";
 
-  const valid = meds.filter((m) => m.base > 0 && m.days > 0);
+  const valid = meds.filter((m) => m.base > 0 && m.quantity > 0);
   document.getElementById("empty-note").hidden = valid.length > 0;
   document.getElementById("summary").hidden = valid.length === 0;
 
@@ -317,7 +417,7 @@ function formatDuration(days) {
   return `${days} days`;
 }
 
-// Duration options come from the days supplies entered, plus standard ones.
+// Duration options: standard ones around the 30-day month each SIG gives.
 // The total shown is the regimen's daily cost × the chosen duration.
 function updateSummaryDuration(valid, tPerDay) {
   const select = document.getElementById("summary-duration");
@@ -332,7 +432,7 @@ function updateSummaryDuration(valid, tPerDay) {
     select.appendChild(opt);
   }
   // Keep the user's choice when it is still offered; otherwise default to
-  // the first days supply entered, or 30 days.
+  // the 30-day month each SIG gives.
   if (days.includes(Number(previous))) {
     select.value = previous;
   } else {
@@ -344,8 +444,7 @@ function updateSummaryDuration(valid, tPerDay) {
 
 // The printout mimics the patient handout template: medication name, the
 // quantity for a 30-day supply, and the 30-day cost per drug, with a total.
-// Every medication is estimated as a 30-day supply, whatever days supply
-// was entered on screen.
+// Every medication is estimated as a 30-day supply, from its SIG.
 const PRINT_DAYS = 30;
 
 // Round a scaled quantity to 2 decimals and trim trailing zeros.
@@ -356,8 +455,7 @@ function formatQty30(qty) {
 
 // Human-readable unit of issue for the printout ("30 tablets", "60 mL").
 // Only the common ADBL/ABCDPL unit codes are mapped; anything else prints
-// as a bare number. A SIG-to-quantity translator will replace this column
-// later, working the 30-day quantity out from the dose instructions.
+// as a bare number. The quantity is the SIG translator's monthly quantity.
 function formatQuantity(qty, unit) {
   const words = { TAB: "tablet", CAP: "capsule", VIAL: "vial", SYR: "syringe", NDL: "needle", PTH: "patch", SUP: "suppository" };
   const noPlural = { ML: "mL", G: "g", MG: "mg", L: "L" };
@@ -388,8 +486,7 @@ function renderPrint(valid, s) {
   foot.innerHTML = "";
   let total30 = 0;
   for (const m of valid) {
-    // Scale the fill to a 30-day supply: quantity and base price shrink or
-    // grow in proportion to the days supply entered.
+    // The SIG already gives a 30-day quantity, so this is the monthly fill.
     const qty30 = m.quantity > 0 ? (m.quantity * PRINT_DAYS) / m.days : 0;
     const base30 = m.unitPrice != null && m.quantity > 0
       ? m.unitPrice * qty30
@@ -416,11 +513,11 @@ function escapeHtml(s) {
 
 function toCSV() {
   const s = readSettings();
-  const meds = readMeds().filter((m) => m.base > 0 && m.days > 0);
-  const lines = [["Drug", "DIN", "Source", "Quantity", "Unit", "Days supply", "Unit price", "MAC price", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
+  const meds = readMeds().filter((m) => m.base > 0 && m.quantity > 0);
+  const lines = [["Drug", "DIN", "Source", "SIG", "SIG translation", "Quantity per month", "Unit", "Days supply", "Unit price", "MAC price", "Base price", "Upcharge 1", "Drug cost", "Upcharge 2", "Dispensing fee", "Total per fill", "Cost per day"].join(",")];
   for (const m of meds) {
     const r = calcRow(m.base, m.days, m.kind, s);
-    const row = [m.name, m.din, m.source, m.quantity, m.unit, m.days, m.unitPrice, m.lca, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
+    const row = [m.name, m.din, m.source, m.sig, m.sigLabel, m.quantity, m.unit, m.days, m.unitPrice, m.lca, m.base, r.upcharge1, r.drugCost, r.upcharge2, r.fee, r.total, r.perDay]
       .map((v) => (typeof v === "string" ? `"${v.replace(/"/g, '""')}"` : (v == null ? "" : Number(v).toFixed(2))));
     lines.push(row.join(","));
   }
@@ -430,7 +527,7 @@ function toCSV() {
 document.getElementById("med-list").addEventListener("input", (e) => {
   const row = e.target.closest(".med-row");
   if (!row) return;
-  if (e.target.classList.contains("med-quantity")) autoBase(row);
+  if (e.target.classList.contains("med-sig")) autoBase(row);
   if (e.target.classList.contains("med-base")) row.dataset.baseOverride = "1";
   if (e.target.classList.contains("med-name")) updateSuggest(row);
   render();

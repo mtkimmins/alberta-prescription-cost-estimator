@@ -10,45 +10,44 @@ list of drugs in Alberta, per fill:
 - **Upcharge 1** — 3% of the base price for ADBL-listed drugs, or 7.5% for
   non-ADBL / Blue Cross Price List drugs.
 - **Upcharge 2** — 7% of (base price + upcharge 1), capped at $100 per fill.
-- **Dispensing fee** — $12.35 when days supply is under 84 days, $13.50 when
-  it is 84 days or more.
+- **Dispensing fee** — $12.35 for the 30-day supply each SIG works out to
+  (the ≥ 84-day rate, $13.50, is still in the editable rates).
 
 Type a drug name and pick a product from the Alberta lists — the app fills in
-the unit price and pricing list for you. Enter the quantity (number of units)
-and days supply for each medication; the base price is unit price × quantity,
-and you can still type a base price in by hand. The app shows the full
-breakdown per drug, totals across the list, cost per day, and lets you
-download the results as CSV. The summary also shows the regimen cost over a
-duration you pick — the options come from the days supplies you entered,
-plus a week, a month, and 3 months. The Print summary button prints a
-patient handout in the style of the template: medication name, the quantity
-for a 30-day supply, and the 30-day cost per drug, with a total — every
-medication is estimated as a 30-day supply, whatever days supply was
-entered on screen. The handout has blank Patient Name and DOB lines, and a
-"Pharmacy information" section at the bottom with blank lines for a name
-and a license number. All rates are editable in
-the app, with a reset to the Alberta defaults. A SIG-to-quantity translator
-is planned: it will work the 30-day quantity out from the dose instructions
-(SIG) and replace the quantity column on the printout.
+the unit price and pricing list for you. Enter the SIG for each medication
+(e.g. `qd`, `BID`, `TID`, `QID`, `q6h`, `every 6 hours`), or a plain quantity
+per month with no letters (e.g. `30`); the app translates it to a quantity
+for a 30-day month, shows the translation under the input, and the base
+price is unit price × that quantity. An amount per dose can go in front of
+the frequency (`2 tabs BID`, `1/2 tablet daily`). A SIG the app cannot read
+shows a hint instead of guessing. You can still type a base price in by
+hand. The app shows the full breakdown per drug, totals across the list,
+cost per day, and lets you download the results as CSV. The summary also
+shows the regimen cost over a duration you pick — a week, a month, or
+3 months. The Print summary button prints a patient handout in the style
+of the template: medication name, the 30-day quantity from the SIG, and the
+30-day cost per drug, with a total. The handout has blank Patient Name and
+DOB lines, and a "Pharmacy information" section at the bottom with blank
+lines for a name and a license number. All rates are editable in the app,
+with a reset to the Alberta defaults.
 
 ## How to use the app
 
 1. Type a drug name in the search box and pick a product from the Alberta
    lists. The app fills in the unit price and the pricing list (ADBL or
    non-ADBL) for you.
-2. Enter the **quantity** (number of units, e.g. 90 tablets) and the
-   **days supply**. The base price is unit price × quantity.
+2. Enter the **SIG** (e.g. `qd`, `BID`, `q6h`, `every 6 hours`) or a plain
+   quantity per month (e.g. `30`). The translation and monthly quantity
+   show under the input; the base price is unit price × monthly quantity.
 3. You can also type a drug name and base price in by hand — anything typed
-   by hand is left alone, even if you later change the quantity.
+   by hand is left alone, even if you later change the SIG.
 4. Add more medications with **+ Add medication**. The table shows the
    breakdown per drug, and the summary shows the grand total, the dispensing
    fees and upcharges within it, and the regimen cost over a duration you
    pick.
 5. **Download CSV**, **Copy summary**, or **Print summary** for a patient
-   handout — medication, 30-day quantity and 30-day cost per drug, plus a
-   total. The printout always estimates a 30-day supply: the quantity and
-   base price are scaled to 30 days in proportion to the days supply
-   entered (a 90-tablet / 90-day entry prints as 30 tablets).
+   handout — medication, 30-day quantity (from the SIG) and 30-day cost per
+   drug, plus a total.
 
 ### How it is calculated
 
@@ -58,13 +57,13 @@ For each medication, per fill:
    drugs priced from the Alberta Blue Cross Drug Price List / compounds.
 2. **Drug cost** = base price + upcharge 1.
 3. **Upcharge 2** = 7% × drug cost, capped at $100 per fill.
-4. **Dispensing fee** = $12.35 if days supply < 84, or $13.50 if ≥ 84 days.
+4. **Dispensing fee** = $12.35 for the 30-day supply (the ≥ 84-day rate is
+   $13.50).
 5. **Total per fill** = drug cost + upcharge 2 + dispensing fee.
-   **$/day** = total ÷ days supply.
+   **$/day** = total ÷ 30.
 
 The rates are editable in the app under "How it's calculated" → "Rates";
-Reset returns to the Alberta defaults. Days supply sets which dispensing fee
-applies.
+Reset returns to the Alberta defaults.
 
 Found something wrong? Use the **Report a bug** button at the bottom of the
 app: https://docs.google.com/forms/d/e/1FAIpQLSd1b0Sbrz0AzG-WETO8tHiqq64nTcQpQo-feyp3qfRh4nxPRw/viewform
