@@ -28,9 +28,8 @@ unit that the app multiplies by the SIG quantity, per the **Manual price
 entry** toggle above the medication list (switching the toggle converts
 prices already typed). A hand-typed drug is charged the Drug Price List
 upcharge (7.5%), on the assumption it is on neither list. The app shows the full breakdown per drug, totals across the list,
-cost per day, and lets you download the results as CSV. The summary also
-shows the regimen cost over a duration you pick — a week, a month, or
-3 months. The Print summary button prints a patient handout in the style
+and cost per day, and lets you download the results as CSV. The estimate
+is fixed at a 1-month (30-day) supply. The Print summary button prints a patient handout in the style
 of the template: medication name, the 30-day quantity from the SIG, and the
 30-day cost per drug, with a total. The handout has blank Patient Name and
 DOB lines, and a "Pharmacy information" section at the bottom with blank
@@ -54,9 +53,8 @@ with a reset to the Alberta defaults.
    name of a drug you picked from the lists turns it back into a hand-typed
    drug, with the price input restored.
 4. Add more medications with **+ Add medication**. The table shows the
-   breakdown per drug, and the summary shows the grand total, the dispensing
-   fees and upcharges within it, and the regimen cost over a duration you
-   pick.
+   breakdown per drug, and the summary shows the grand total for a 1-month
+   (30-day) supply and the dispensing fees and upcharges within it.
 5. **Download CSV**, **Copy summary**, or **Print summary** for a patient
    handout — medication, 30-day quantity (from the SIG) and 30-day cost per
    drug, plus a total.
