@@ -472,42 +472,7 @@ function render() {
     document.getElementById("sum-fees").textContent = money(tFee);
     document.getElementById("sum-upcharges").textContent = money(tU1 + tU2);
   }
-  updateSummaryDuration(valid, tPerDay);
   renderPrint(valid, s);
-}
-
-function formatDuration(days) {
-  if (days === 7) return "1 week (7 days)";
-  if (days === 30) return "1 month (30 days)";
-  if (days === 90) return "3 months (90 days)";
-  if (days === 180) return "6 months (180 days)";
-  if (days === 365) return "1 year (365 days)";
-  return `${days} days`;
-}
-
-// Duration options: standard ones around the 30-day month each SIG gives.
-// The total shown is the regimen's daily cost × the chosen duration.
-function updateSummaryDuration(valid, tPerDay) {
-  const select = document.getElementById("summary-duration");
-  const previous = select.value;
-  const entered = [...new Set(valid.map((m) => m.days).filter((d) => d > 0))];
-  const days = [...new Set([...entered, 7, 30, 90])].sort((a, b) => a - b);
-  select.innerHTML = "";
-  for (const d of days) {
-    const opt = document.createElement("option");
-    opt.value = String(d);
-    opt.textContent = formatDuration(d);
-    select.appendChild(opt);
-  }
-  // Keep the user's choice when it is still offered; otherwise default to
-  // the 30-day month each SIG gives.
-  if (days.includes(Number(previous))) {
-    select.value = previous;
-  } else {
-    select.value = String(entered[0] || 30);
-  }
-  const chosen = Number(select.value);
-  document.getElementById("sum-period-total").textContent = money(tPerDay * chosen);
 }
 
 // The printout mimics the patient handout template: medication name, the
@@ -723,7 +688,6 @@ document.getElementById("download-csv").addEventListener("click", () => {
   a.click();
   URL.revokeObjectURL(a.href);
 });
-document.getElementById("summary-duration").addEventListener("change", render);
 document.getElementById("print-summary").addEventListener("click", () => {
   render();
   window.print();
@@ -735,8 +699,7 @@ document.getElementById("copy-summary").addEventListener("click", async () => {
     await navigator.clipboard.writeText(
       `Alberta pharmacy estimate — total ${document.getElementById("sum-total").textContent} ` +
       `for ${document.getElementById("sum-count").textContent} medication(s), ` +
-      `${document.getElementById("sum-period-total").textContent} over ` +
-      `${document.getElementById("summary-duration").selectedOptions[0].textContent}.`);
+      `1-month (30-day) supply.`);
     note.textContent = "Summary copied.";
   } catch {
     note.textContent = "Copy didn’t work in this browser — use Download CSV instead.";
