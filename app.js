@@ -26,14 +26,10 @@ const EXAMPLES = [
 // A "month" for SIG purposes is 30 days, matching the printout.
 const SIG_DAYS = 30;
 
-// How a hand-typed drug's price is entered: "base" = full base price for
-// the SIG quantity, "unit" = price per unit (base = unit price × quantity).
-// Picked drugs show no price input either way. Set by the toggle.
-let manualPriceMode = "base";
-
-function baseLabelText() {
-  return manualPriceMode === "unit" ? "Price per unit ($)" : "Base price ($)";
-}
+// How a hand-typed drug's price is entered is per entry, set by the
+// toggle on the row (row.dataset.priceMode): "base" = bulk price for the
+// SIG quantity, "unit" = price per unit (base = unit price × quantity).
+// Picked drugs show no price input either way.
 
 // Format a converted price without trailing zeros (unit prices can be
 // well under a cent, so keep up to 6 decimal places).
@@ -224,11 +220,11 @@ function readMeds() {
     quantity: parsed ? parsed.quantity : 0,
     // A drug picked from the Blue Cross lists shows no price input; its
     // base is list unit price × SIG quantity (kept in dataset.baseValue).
-    // A hand-typed drug's price is typed in, as the full base price or as
-    // a price per unit, per the Manual price entry toggle.
+    // A hand-typed drug's price is typed in, as a bulk price or as a
+    // price per unit, per the toggle on the entry.
     base: row.dataset.fromDatabase === "1"
       ? parseFloat(row.dataset.baseValue) || 0
-      : manualPriceMode === "unit"
+      : row.dataset.priceMode === "unit"
         ? (parseFloat(row.querySelector(".med-base").value) || 0) * (parsed ? parsed.quantity : 0)
         : parseFloat(row.querySelector(".med-base").value) || 0,
     days: SIG_DAYS,
@@ -241,7 +237,7 @@ function readMeds() {
     unit: row.dataset.unit || "",
     unitPrice: row.dataset.fromDatabase === "1"
       ? parseFloat(row.dataset.unitPrice) || null
-      : manualPriceMode === "unit"
+      : row.dataset.priceMode === "unit"
         ? parseFloat(row.querySelector(".med-base").value) || null
         : null,
     listPrice: parseFloat(row.dataset.listPrice) || null,
@@ -280,23 +276,23 @@ function medRowTemplate(med) {
       <input class="med-sig" type="text" autocomplete="off" placeholder="e.g. qd, BID, q6h, or 30" value="">
       <span class="med-sig-note" aria-live="polite"></span>
     </label>
-    <label class="med-base-cell"><span class="med-base-label">${baseLabelText()}</span>
-      <input class="med-base" type="number" min="0" step="any" placeholder="0.00" value="">
-    </label>
+    <div class="med-base-cell">
+      <div class="price-toggle" role="group" aria-label="Manual price entry">
+        <button type="button" class="toggle" data-mode="base" aria-pressed="true">Bulk price</button>
+        <button type="button" class="toggle" data-mode="unit" aria-pressed="false">Price per unit</button>
+      </div>
+      <input class="med-base" type="number" min="0" step="any" placeholder="0.00" value="" aria-label="Bulk price ($)">
+    </div>
     <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>
     <div class="med-source" aria-live="polite"></div>`;
   // A fresh row is a hand-typed drug until something is picked from the
-  // search, so it starts on the Drug Price List rate.
+  // search, so it starts on the Drug Price List rate, priced in bulk.
   row.dataset.kind = med?.kind || "non-adbl";
+  row.dataset.priceMode = "base";
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
     row.querySelector(".med-sig").value = med.sig ?? "";
-    // Example bases are full costs; in per-unit mode show the unit price.
-    const parsed = parseSig(med.sig);
-    row.querySelector(".med-base").value =
-      manualPriceMode === "unit" && parsed && parsed.quantity > 0 && med.base != null
-        ? trimNumber(med.base / parsed.quantity)
-        : med.base ?? "";
+    row.querySelector(".med-base").value = med.base ?? "";
   }
   return row;
 }
@@ -324,11 +320,11 @@ function lockBasePrice(row) {
 }
 
 // Editing the drug name after a pick means it's a hand-typed drug again:
-// bring the price input back (keeping the current price, as a full base
-// cost or per unit per the toggle) and clear the database selection.
+// bring the price input back (keeping the current price, as a bulk price
+// or per unit per the entry's toggle) and clear the database selection.
 function unlockBasePrice(row) {
   const input = row.querySelector(".med-base");
-  input.value = manualPriceMode === "unit"
+  input.value = row.dataset.priceMode === "unit"
     ? row.dataset.unitPrice || ""
     : row.dataset.baseValue || "";
   row.classList.remove("picked");
@@ -619,41 +615,39 @@ document.getElementById("med-list").addEventListener("click", (e) => {
   if (e.target.classList.contains("remove-med")) {
     e.target.closest(".med-row").remove();
     render();
+    return;
   }
+  const toggle = e.target.closest(".price-toggle .toggle");
+  if (toggle) setRowPriceMode(toggle.closest(".med-row"), toggle.dataset.mode);
 });
 document.querySelectorAll(".settings-grid input").forEach((el) => el.addEventListener("input", render));
 
-// Manual price entry toggle: full base price vs price per unit. Switching
-// converts each hand-typed row's typed price so the cost stays the same.
-// Without a SIG quantity there is nothing to convert with, so the typed
-// value is stashed for its mode and restored when toggling back, rather
-// than silently reinterpreted as the other kind of price.
-function setManualPriceMode(mode) {
-  if (mode === manualPriceMode) return;
-  manualPriceMode = mode;
-  document.getElementById("price-mode-base").setAttribute("aria-pressed", String(mode === "base"));
-  document.getElementById("price-mode-unit").setAttribute("aria-pressed", String(mode === "unit"));
-  document.querySelectorAll(".med-row").forEach((row) => {
-    row.querySelector(".med-base-label").textContent = baseLabelText();
-    if (row.dataset.fromDatabase === "1") return; // picked: no price input
-    const input = row.querySelector(".med-base");
-    const value = parseFloat(input.value);
-    const parsed = parseSig(row.querySelector(".med-sig").value);
-    const qty = parsed ? parsed.quantity : 0;
-    if (Number.isFinite(value) && qty > 0) {
-      input.value = mode === "unit" ? trimNumber(value / qty) : (value * qty).toFixed(2);
-    } else {
-      if (Number.isFinite(value)) {
-        if (mode === "unit") row.dataset.stashBase = input.value;
-        else row.dataset.stashUnit = input.value;
-      }
-      input.value = (mode === "base" ? row.dataset.stashBase : row.dataset.stashUnit) || "";
+// Per-entry manual price toggle: bulk price vs price per unit. Switching
+// converts the entry's typed price so the cost stays the same. Without a
+// SIG quantity there is nothing to convert with, so the typed value is
+// stashed for its mode and restored when toggling back, rather than
+// silently reinterpreted as the other kind of price.
+function setRowPriceMode(row, mode) {
+  if (!row || row.dataset.priceMode === mode) return;
+  row.dataset.priceMode = mode;
+  row.querySelectorAll(".price-toggle .toggle").forEach((b) =>
+    b.setAttribute("aria-pressed", String(b.dataset.mode === mode)));
+  const input = row.querySelector(".med-base");
+  input.setAttribute("aria-label", mode === "unit" ? "Price per unit ($)" : "Bulk price ($)");
+  const value = parseFloat(input.value);
+  const parsed = parseSig(row.querySelector(".med-sig").value);
+  const qty = parsed ? parsed.quantity : 0;
+  if (Number.isFinite(value) && qty > 0) {
+    input.value = mode === "unit" ? trimNumber(value / qty) : (value * qty).toFixed(2);
+  } else {
+    if (Number.isFinite(value)) {
+      if (mode === "unit") row.dataset.stashBase = input.value;
+      else row.dataset.stashUnit = input.value;
     }
-  });
+    input.value = (mode === "base" ? row.dataset.stashBase : row.dataset.stashUnit) || "";
+  }
   render();
 }
-document.getElementById("price-mode-base").addEventListener("click", () => setManualPriceMode("base"));
-document.getElementById("price-mode-unit").addEventListener("click", () => setManualPriceMode("unit"));
 
 document.getElementById("add-med").addEventListener("click", () => {
   document.getElementById("med-list").appendChild(medRowTemplate());
