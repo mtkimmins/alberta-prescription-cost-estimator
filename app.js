@@ -26,6 +26,21 @@ const EXAMPLES = [
 // A "month" for SIG purposes is 30 days, matching the printout.
 const SIG_DAYS = 30;
 
+// How a hand-typed drug's price is entered: "base" = full base price for
+// the SIG quantity, "unit" = price per unit (base = unit price × quantity).
+// Picked drugs show no price input either way. Set by the toggle.
+let manualPriceMode = "base";
+
+function baseLabelText() {
+  return manualPriceMode === "unit" ? "Price per unit ($)" : "Base price ($)";
+}
+
+// Format a converted price without trailing zeros (unit prices can be
+// well under a cent, so keep up to 6 decimal places).
+function trimNumber(n) {
+  return String(Math.round(n * 1e6) / 1e6);
+}
+
 // Translate a SIG into a quantity per month (30 days).
 // A plain number with no letters is taken as the quantity itself
 // ("30" = 30 units a month). Otherwise the frequency is read from the
@@ -207,11 +222,15 @@ function readMeds() {
     sig,
     sigLabel: parsed ? parsed.label : "",
     quantity: parsed ? parsed.quantity : 0,
-    // A drug picked from the Blue Cross lists shows its base price as
-    // uneditable text; a hand-typed drug keeps the editable input.
+    // A drug picked from the Blue Cross lists shows no price input; its
+    // base is list unit price × SIG quantity (kept in dataset.baseValue).
+    // A hand-typed drug's price is typed in, as the full base price or as
+    // a price per unit, per the Manual price entry toggle.
     base: row.dataset.fromDatabase === "1"
       ? parseFloat(row.dataset.baseValue) || 0
-      : parseFloat(row.querySelector(".med-base").value) || 0,
+      : manualPriceMode === "unit"
+        ? (parseFloat(row.querySelector(".med-base").value) || 0) * (parsed ? parsed.quantity : 0)
+        : parseFloat(row.querySelector(".med-base").value) || 0,
     days: SIG_DAYS,
     // Pricing list is not a user input: it is set when a drug is picked
     // from the search (ADBL or ABCDPL). A hand-typed drug defaults to the
@@ -220,7 +239,11 @@ function readMeds() {
     din: row.dataset.din || "",
     source: row.dataset.source || "",
     unit: row.dataset.unit || "",
-    unitPrice: parseFloat(row.dataset.unitPrice) || null,
+    unitPrice: row.dataset.fromDatabase === "1"
+      ? parseFloat(row.dataset.unitPrice) || null
+      : manualPriceMode === "unit"
+        ? parseFloat(row.querySelector(".med-base").value) || null
+        : null,
     listPrice: parseFloat(row.dataset.listPrice) || null,
     lca: parseFloat(row.dataset.lca) || null,
     };
@@ -257,9 +280,8 @@ function medRowTemplate(med) {
       <input class="med-sig" type="text" autocomplete="off" placeholder="e.g. qd, BID, q6h, or 30" value="">
       <span class="med-sig-note" aria-live="polite"></span>
     </label>
-    <label>Base price ($)
-      <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
-      <span class="med-base-display" hidden></span>
+    <label class="med-base-cell"><span class="med-base-label">${baseLabelText()}</span>
+      <input class="med-base" type="number" min="0" step="any" placeholder="0.00" value="">
     </label>
     <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>
     <div class="med-source" aria-live="polite"></div>`;
@@ -269,48 +291,47 @@ function medRowTemplate(med) {
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
     row.querySelector(".med-sig").value = med.sig ?? "";
-    row.querySelector(".med-base").value = med.base ?? "";
+    // Example bases are full costs; in per-unit mode show the unit price.
+    const parsed = parseSig(med.sig);
+    row.querySelector(".med-base").value =
+      manualPriceMode === "unit" && parsed && parsed.quantity > 0 && med.base != null
+        ? trimNumber(med.base / parsed.quantity)
+        : med.base ?? "";
   }
   return row;
 }
 
 function autoBase(row) {
+  // Only a picked drug has an auto base: list unit price × SIG quantity,
+  // kept in dataset.baseValue (no price input is shown for a pick). A
+  // hand-typed drug's price is whatever was typed; readMeds derives its
+  // base from the toggle mode.
+  if (row.dataset.fromDatabase !== "1") return;
   const unitPrice = parseFloat(row.dataset.unitPrice);
   const parsed = parseSig(row.querySelector(".med-sig").value);
   const qty = parsed ? parsed.quantity : NaN;
-  if (row.dataset.fromDatabase === "1") {
-    // Database pick: base price is uneditable text, unit price × quantity.
-    // Until the SIG reads as a quantity, show a dash rather than a stale price.
-    if (Number.isFinite(unitPrice) && Number.isFinite(qty) && qty > 0) {
-      row.dataset.baseValue = (unitPrice * qty).toFixed(2);
-      row.querySelector(".med-base-display").textContent = money(unitPrice * qty);
-    } else {
-      row.dataset.baseValue = "";
-      row.querySelector(".med-base-display").textContent = "—";
-    }
-    return;
-  }
-  if (!Number.isFinite(unitPrice) || !Number.isFinite(qty) || qty <= 0) return;
-  if (row.dataset.baseOverride === "1") return;
-  row.querySelector(".med-base").value = (unitPrice * qty).toFixed(2);
+  row.dataset.baseValue =
+    Number.isFinite(unitPrice) && Number.isFinite(qty) && qty > 0
+      ? (unitPrice * qty).toFixed(2)
+      : "";
 }
 
-// A drug picked from the ADBL / ABCDPL: swap the base-price input for
-// plain text so the auto-calculated price can't be edited by accident.
+// A drug picked from the ADBL / ABCDPL: hide the price input entirely —
+// the base comes from the list, so there is nothing to show or edit.
 function lockBasePrice(row) {
   row.dataset.fromDatabase = "1";
-  row.querySelector(".med-base").hidden = true;
-  row.querySelector(".med-base-display").hidden = false;
+  row.classList.add("picked");
 }
 
 // Editing the drug name after a pick means it's a hand-typed drug again:
-// bring the editable base-price input back (keeping the current value)
-// and clear the database selection.
+// bring the price input back (keeping the current price, as a full base
+// cost or per unit per the toggle) and clear the database selection.
 function unlockBasePrice(row) {
   const input = row.querySelector(".med-base");
-  input.value = row.dataset.baseValue || "";
-  input.hidden = false;
-  row.querySelector(".med-base-display").hidden = true;
+  input.value = manualPriceMode === "unit"
+    ? row.dataset.unitPrice || ""
+    : row.dataset.baseValue || "";
+  row.classList.remove("picked");
   row.dataset.fromDatabase = "";
   row.dataset.baseValue = "";
   row.dataset.selectedName = "";
@@ -334,7 +355,6 @@ function pickDrug(row, d) {
   row.dataset.unitPrice = String(d.unitPrice);
   row.dataset.listPrice = String(d.price);
   row.dataset.lca = d.lca == null ? "" : String(d.lca);
-  row.dataset.baseOverride = "";
   row.dataset.selectedName = d.name;
   lockBasePrice(row);
   row.dataset.kind = d.s === "A" ? "adbl" : "non-adbl";
@@ -576,7 +596,11 @@ document.getElementById("med-list").addEventListener("input", (e) => {
   const row = e.target.closest(".med-row");
   if (!row) return;
   if (e.target.classList.contains("med-sig")) autoBase(row);
-  if (e.target.classList.contains("med-base")) row.dataset.baseOverride = "1";
+  if (e.target.classList.contains("med-base")) {
+    // Typing a price supersedes any value stashed by a mode toggle.
+    delete row.dataset.stashBase;
+    delete row.dataset.stashUnit;
+  }
   if (e.target.classList.contains("med-name")) {
     if (row.dataset.fromDatabase === "1" && e.target.value !== row.dataset.selectedName) {
       unlockBasePrice(row);
@@ -628,6 +652,38 @@ document.getElementById("med-list").addEventListener("click", (e) => {
   }
 });
 document.querySelectorAll(".settings-grid input").forEach((el) => el.addEventListener("input", render));
+
+// Manual price entry toggle: full base price vs price per unit. Switching
+// converts each hand-typed row's typed price so the cost stays the same.
+// Without a SIG quantity there is nothing to convert with, so the typed
+// value is stashed for its mode and restored when toggling back, rather
+// than silently reinterpreted as the other kind of price.
+function setManualPriceMode(mode) {
+  if (mode === manualPriceMode) return;
+  manualPriceMode = mode;
+  document.getElementById("price-mode-base").setAttribute("aria-pressed", String(mode === "base"));
+  document.getElementById("price-mode-unit").setAttribute("aria-pressed", String(mode === "unit"));
+  document.querySelectorAll(".med-row").forEach((row) => {
+    row.querySelector(".med-base-label").textContent = baseLabelText();
+    if (row.dataset.fromDatabase === "1") return; // picked: no price input
+    const input = row.querySelector(".med-base");
+    const value = parseFloat(input.value);
+    const parsed = parseSig(row.querySelector(".med-sig").value);
+    const qty = parsed ? parsed.quantity : 0;
+    if (Number.isFinite(value) && qty > 0) {
+      input.value = mode === "unit" ? trimNumber(value / qty) : (value * qty).toFixed(2);
+    } else {
+      if (Number.isFinite(value)) {
+        if (mode === "unit") row.dataset.stashBase = input.value;
+        else row.dataset.stashUnit = input.value;
+      }
+      input.value = (mode === "base" ? row.dataset.stashBase : row.dataset.stashUnit) || "";
+    }
+  });
+  render();
+}
+document.getElementById("price-mode-base").addEventListener("click", () => setManualPriceMode("base"));
+document.getElementById("price-mode-unit").addEventListener("click", () => setManualPriceMode("unit"));
 
 document.getElementById("add-med").addEventListener("click", () => {
   document.getElementById("med-list").appendChild(medRowTemplate());
