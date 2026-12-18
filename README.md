@@ -14,7 +14,8 @@ list of drugs in Alberta, per fill:
   (the ≥ 84-day rate, $13.50, is still in the editable rates).
 
 Type a drug name and pick a product from the Alberta lists — the app fills in
-the unit price and pricing list for you. Enter the SIG for each medication
+the unit price and sets the pricing list for you (ADBL or Drug Price List).
+Enter the SIG for each medication
 (e.g. `qd`, `BID`, `TID`, `QID`, `q6h`, `every 6 hours`), or a plain quantity
 per month with no letters (e.g. `30`); the app translates it to a quantity
 for a 30-day month, shows the translation under the input, and the base
@@ -23,7 +24,8 @@ the frequency (`2 tabs BID`, `1/2 tablet daily`). A SIG the app cannot read
 shows a hint instead of guessing. For a drug picked from the lists, the
 base price shows as plain text and updates with the SIG — it is not an
 editable input. A drug typed in by hand keeps an editable base-price
-input. The app shows the full breakdown per drug, totals across the list,
+input and is charged the Drug Price List upcharge (7.5%), on the assumption
+it is on neither list. The app shows the full breakdown per drug, totals across the list,
 cost per day, and lets you download the results as CSV. The summary also
 shows the regimen cost over a duration you pick — a week, a month, or
 3 months. The Print summary button prints a patient handout in the style
@@ -36,12 +38,15 @@ with a reset to the Alberta defaults.
 ## How to use the app
 
 1. Type a drug name in the search box and pick a product from the Alberta
-   lists. The app fills in the unit price and the pricing list (ADBL or
-   non-ADBL) for you.
+   lists. The app fills in the unit price and sets the pricing list for you
+   — ADBL products get the 3% upcharge 1, Drug Price List products 7.5%.
+   There is no pricing-list input to set.
 2. Enter the **SIG** (e.g. `qd`, `BID`, `q6h`, `every 6 hours`) or a plain
    quantity per month (e.g. `30`). The translation and monthly quantity
    show under the input; the base price is unit price × monthly quantity.
-3. You can also type a drug name and base price in by hand. Editing the
+3. You can also type a drug name and base price in by hand. A hand-typed
+   drug is charged the Drug Price List upcharge (7.5%), on the assumption
+   it is on neither list. Editing the
    name of a drug you picked from the lists turns it back into a hand-typed
    drug, with the editable base-price input restored.
 4. Add more medications with **+ Add medication**. The table shows the
