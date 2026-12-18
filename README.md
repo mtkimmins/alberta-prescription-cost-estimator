@@ -21,11 +21,13 @@ per month with no letters (e.g. `30`); the app translates it to a quantity
 for a 30-day month, shows the translation under the input, and the base
 price is unit price × that quantity. An amount per dose can go in front of
 the frequency (`2 tabs BID`, `1/2 tablet daily`). A SIG the app cannot read
-shows a hint instead of guessing. For a drug picked from the lists, the
-base price shows as plain text and updates with the SIG — it is not an
-editable input. A drug typed in by hand keeps an editable base-price
-input and is charged the Drug Price List upcharge (7.5%), on the assumption
-it is on neither list. The app shows the full breakdown per drug, totals across the list,
+shows a hint instead of guessing. For a drug picked from the lists, no
+price input is shown at all — the base price comes from the list. A drug
+typed in by hand shows a price input: the full base price, or a price per
+unit that the app multiplies by the SIG quantity, per the **Manual price
+entry** toggle above the medication list (switching the toggle converts
+prices already typed). A hand-typed drug is charged the Drug Price List
+upcharge (7.5%), on the assumption it is on neither list. The app shows the full breakdown per drug, totals across the list,
 cost per day, and lets you download the results as CSV. The summary also
 shows the regimen cost over a duration you pick — a week, a month, or
 3 months. The Print summary button prints a patient handout in the style
@@ -44,11 +46,13 @@ with a reset to the Alberta defaults.
 2. Enter the **SIG** (e.g. `qd`, `BID`, `q6h`, `every 6 hours`) or a plain
    quantity per month (e.g. `30`). The translation and monthly quantity
    show under the input; the base price is unit price × monthly quantity.
-3. You can also type a drug name and base price in by hand. A hand-typed
-   drug is charged the Drug Price List upcharge (7.5%), on the assumption
-   it is on neither list. Editing the
+3. You can also type a drug name and price in by hand. The **Manual price
+   entry** toggle chooses whether you type the full base price or a price
+   per unit (multiplied by the SIG quantity); switching it converts prices
+   already typed. A hand-typed drug is charged the Drug Price List
+   upcharge (7.5%), on the assumption it is on neither list. Editing the
    name of a drug you picked from the lists turns it back into a hand-typed
-   drug, with the editable base-price input restored.
+   drug, with the price input restored.
 4. Add more medications with **+ Add medication**. The table shows the
    breakdown per drug, and the summary shows the grand total, the dispensing
    fees and upcharges within it, and the regimen cost over a duration you
