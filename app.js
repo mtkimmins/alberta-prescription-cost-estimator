@@ -213,7 +213,10 @@ function readMeds() {
       ? parseFloat(row.dataset.baseValue) || 0
       : parseFloat(row.querySelector(".med-base").value) || 0,
     days: SIG_DAYS,
-    kind: row.querySelector(".med-kind").value,
+    // Pricing list is not a user input: it is set when a drug is picked
+    // from the search (ADBL or ABCDPL). A hand-typed drug defaults to the
+    // Drug Price List rate, assuming it is on neither list.
+    kind: row.dataset.kind || "non-adbl",
     din: row.dataset.din || "",
     source: row.dataset.source || "",
     unit: row.dataset.unit || "",
@@ -258,19 +261,15 @@ function medRowTemplate(med) {
       <input class="med-base" type="number" min="0" step="0.01" placeholder="0.00" value="">
       <span class="med-base-display" hidden></span>
     </label>
-    <label>Pricing list
-      <select class="med-kind">
-        <option value="adbl">ADBL — upcharge 1 is 3%</option>
-        <option value="non-adbl">Non-ADBL — upcharge 1 is 7.5%</option>
-      </select>
-    </label>
     <button type="button" class="danger remove-med" aria-label="Remove medication">Remove</button>
     <div class="med-source" aria-live="polite"></div>`;
+  // A fresh row is a hand-typed drug until something is picked from the
+  // search, so it starts on the Drug Price List rate.
+  row.dataset.kind = med?.kind || "non-adbl";
   if (med) {
     row.querySelector(".med-name").value = med.name || "";
     row.querySelector(".med-sig").value = med.sig ?? "";
     row.querySelector(".med-base").value = med.base ?? "";
-    row.querySelector(".med-kind").value = med.kind || "adbl";
   }
   return row;
 }
@@ -315,6 +314,8 @@ function unlockBasePrice(row) {
   row.dataset.fromDatabase = "";
   row.dataset.baseValue = "";
   row.dataset.selectedName = "";
+  // Hand-typed again: back to the Drug Price List rate.
+  row.dataset.kind = "non-adbl";
   row.dataset.din = "";
   row.dataset.source = "";
   row.dataset.unit = "";
@@ -336,7 +337,7 @@ function pickDrug(row, d) {
   row.dataset.baseOverride = "";
   row.dataset.selectedName = d.name;
   lockBasePrice(row);
-  row.querySelector(".med-kind").value = d.s === "A" ? "adbl" : "non-adbl";
+  row.dataset.kind = d.s === "A" ? "adbl" : "non-adbl";
   const priceBits = [`${money(d.unitPrice)} per ${d.unit || "unit"}`];
   if (d.lca != null && d.lca !== d.price) priceBits.push(`MAC ${money(d.lca)}`);
   if (d.lca != null && d.lca === d.price) priceBits.push("LCA price");
