@@ -542,11 +542,16 @@ function renderPrint(valid, s) {
   document.getElementById("print-date").textContent =
     `Date: ${now.getDate()} ${months[now.getMonth()]}, ${now.getFullYear()}`;
 
-  // The dispensing fee for a 30-day supply, from the current rate settings.
-  const fee30 = PRINT_DAYS >= s.feeThreshold ? s.feeLong : s.feeShort;
-  document.getElementById("print-method").textContent =
-    `**Cost estimated by the base prices of medication units as described in the Alberta Blue Cross Drug Benefit List and Alberta Blue Cross Drug Price List as applicable. ` +
-    `Cost consists of the corresponding quantity of said base price, ${s.u1Adbl}% upcharge #1, ${s.u2Rate}% upcharge #2, and a dispensing fee of ${money(fee30)} for each individual medication.`;
+  // The ** caveat describes the standard method — unless any rate setting
+  // in "How it's calculated" has been changed from the Alberta defaults,
+  // in which case it flags the deviation instead of describing a method
+  // that was not used.
+  const deviated = Object.keys(DEFAULTS).some(
+    (k) => Math.abs(s[k] - DEFAULTS[k]) > 1e-9
+  );
+  document.getElementById("print-method").textContent = deviated
+    ? "**Price calculation settings deviated from Albertan standards. Please contact the issuing pharmacist for more information regarding the method of calculation."
+    : "**Cost estimated by medication unit base prices as described in the Alberta Blue Cross Drug Benefit List and Alberta Blue Cross Drug Price List as applicable plus upcharge #1, upcharge #2, and a dispensing fee as per the Alberta Blue Cross Pharmaceutical Services Provider Agreement.";
 
   const body = document.getElementById("print-body");
   const foot = document.getElementById("print-foot");
