@@ -210,5 +210,6 @@ footer { color: var(--muted); font-size: 0.9rem; padding-bottom: 32px; }
   .blank-line.name-line { width: 320px; }
   .blank-line.dob-line { width: 200px; }
   .blank-line.license-line { width: 200px; }
+  .blank-line.contact-line { width: 320px; }
   a { color: #000; text-decoration: none; }
 }
