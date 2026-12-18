@@ -67,17 +67,18 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 /* A drug picked from the lists shows no price input — the base comes from
    the list. visibility (not display) keeps the row's columns aligned. */
 .med-row.picked .med-base-cell { visibility: hidden; }
-/* Manual price entry toggle: full base price vs price per unit. */
-.price-mode {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 14px 0 2px;
+/* Per-entry manual price toggle: bulk price vs price per unit. It sits
+   where the price label was, above the price input. */
+.price-toggle { display: flex; gap: 4px; }
+.price-toggle .toggle {
+  flex: 1;
+  background: #fff;
+  color: var(--accent);
+  padding: 5px 4px;
+  font-size: 0.8rem;
+  line-height: 1.2;
 }
-.price-mode span { color: var(--muted); font-size: 0.92rem; }
-.price-mode .toggle { background: #fff; color: var(--accent); padding: 6px 12px; }
-.price-mode .toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
+.price-toggle .toggle[aria-pressed="true"] { background: var(--accent); color: #fff; }
 .med-row {
   display: grid;
   grid-template-columns: 2fr 1.2fr 1fr auto;
