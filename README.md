@@ -23,10 +23,10 @@ price is unit price × that quantity. An amount per dose can go in front of
 the frequency (`2 tabs BID`, `1/2 tablet daily`). A SIG the app cannot read
 shows a hint instead of guessing. For a drug picked from the lists, no
 price input is shown at all — the base price comes from the list. A drug
-typed in by hand shows a price input: the full base price, or a price per
-unit that the app multiplies by the SIG quantity, per the **Manual price
-entry** toggle above the medication list (switching the toggle converts
-prices already typed). A hand-typed drug is charged the Drug Price List
+typed in by hand shows a price input with its own toggle: **Bulk price**
+(the full price for the SIG quantity), or **Price per unit**, which the
+app multiplies by the SIG quantity. Each entry has its own toggle, and
+switching it converts the price already typed. A hand-typed drug is charged the Drug Price List
 upcharge (7.5%), on the assumption it is on neither list. The app shows the full breakdown per drug, totals across the list,
 and cost per day, and lets you download the results as CSV. The estimate
 is fixed at a 1-month (30-day) supply. The Print summary button prints a patient handout in the style
@@ -45,10 +45,10 @@ with a reset to the Alberta defaults.
 2. Enter the **SIG** (e.g. `qd`, `BID`, `q6h`, `every 6 hours`) or a plain
    quantity per month (e.g. `30`). The translation and monthly quantity
    show under the input; the base price is unit price × monthly quantity.
-3. You can also type a drug name and price in by hand. The **Manual price
-   entry** toggle chooses whether you type the full base price or a price
-   per unit (multiplied by the SIG quantity); switching it converts prices
-   already typed. A hand-typed drug is charged the Drug Price List
+3. You can also type a drug name and price in by hand. Each entry's toggle
+   chooses whether you type the **Bulk price** (full price for the SIG
+   quantity) or a **Price per unit** (multiplied by the SIG quantity);
+   switching it converts the price already typed. A hand-typed drug is charged the Drug Price List
    upcharge (7.5%), on the assumption it is on neither list. Editing the
    name of a drug you picked from the lists turns it back into a hand-typed
    drug, with the price input restored.
