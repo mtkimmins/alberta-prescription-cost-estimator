@@ -34,7 +34,7 @@ shows the regimen cost over a duration you pick — a week, a month, or
 of the template: medication name, the 30-day quantity from the SIG, and the
 30-day cost per drug, with a total. The handout has blank Patient Name and
 DOB lines, and a "Pharmacy information" section at the bottom with blank
-lines for a name and a license number. All rates are editable in the app,
+lines for a name, a license number, and contact info. All rates are editable in the app,
 with a reset to the Alberta defaults.
 
 ## How to use the app
